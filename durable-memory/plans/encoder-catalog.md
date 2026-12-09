@@ -42,7 +42,7 @@ the [models guide](../../docs/model.md#selection).
 2. Done: [`bench.sh`](../exploring/encoder-catalog/bench.sh) and
    [`queries.tsv`](../exploring/encoder-catalog/queries.tsv); 2026-12-09 results
    are in the exploration.
-3. Pending: release tag and version bump.
+3. Done: released as 0.15.8.
 
 ## Verification
 

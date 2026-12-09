@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "cumaru"
-version = "0.15.7"
+version = "0.15.8"
 dependencies = [
  "candle-core",
  "candle-nn",
