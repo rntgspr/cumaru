@@ -1068,7 +1068,10 @@ Releases after 0.15.6 build Linux ARM64 twice on the ARM runner and publish five
 assets. The unsuffixed `cumaru-aarch64-unknown-linux-musl` is an ARMv8.0
 baseline built without `+fp16`; gemm-f16 keeps its FP16 kernels behind
 `is_aarch64_feature_detected!`. `cumaru-aarch64-unknown-linux-musl-fp16` is built
-with `-C target-feature=+fp16` and requires `fphp` and `asimdhp`. Before
+with `-C target-feature=+fp16` and requires `fphp` and `asimdhp`. The baseline
+compiles only in the release profile, where gemm's FP16 inline assembly is
+inlined into its `fp16` target-feature kernels; a debug build fails with
+`instruction requires: fullfp16`, so release jobs test with `--release`. Before
 packaging, the baseline must pass `scripts/check-arm64-baseline.sh` under qemu
 emulating a Cortex-A53: the script first proves the emulator traps an FP16
 instruction, then runs version, help and context ranking. That run is
