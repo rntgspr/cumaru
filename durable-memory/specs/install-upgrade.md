@@ -66,7 +66,8 @@ native installer.
    the destination is not writable. No domain, skill, or source snapshot is
    installed globally.
 4. After binary publication the invoking user's `~/.config/cumaru.json` is
-   replaced with `{"version":"X.Y.Z"}` at mode 600. It records that user's
+   replaced with `{"version":"X.Y.Z"}` at mode 600, keeping an existing
+   `model` selection from `cumaru model pull`. It records that user's
    installation; `version` and `upgrade --check` use the build identity.
 5. `src/install.sh` on `main` is the single installer source for direct curl
    installation. Bare `cumaru upgrade` selects the latest release once and runs
@@ -94,7 +95,7 @@ native installer.
 | `domains/<domain>/` at main HEAD | framework | Validated source whose config selects the project starter. |
 | Existing project adapter siblings | adopter | Preserved except exact Cumaru-owned entries. |
 | `/usr/local/bin/cumaru` | machine installation | Replaced by the installer and bare upgrade. |
-| `~/.config/cumaru.json` | invoking user | Replaced with the installed version after binary publication. |
+| `~/.config/cumaru.json` | invoking user | Replaced with the installed version after binary publication; an existing `model` key is kept. |
 | Project `.cumaru/` after install | adopter plus framework ownership rules | Updated later through `cumaru update`, never by upgrade. |
 
 ## Execution

@@ -78,6 +78,15 @@ Describe 'native scratch installer (issue 180)'
     The result of function prefix_files should equal cumaru
   End
 
+  It 'keeps the encoder selected by model pull'
+    export PATH="$PREFIX:$PATH"
+    printf '{"model":"venusaur","version":"0.0.1"}\n' > "$HOME/.config/cumaru.json"
+    When call run_installer
+    The status should be success
+    The output should include "Installed cumaru 9.9.9 to $PREFIX/cumaru"
+    The contents of file "$HOME/.config/cumaru.json" should equal '{"version":"9.9.9","model":"venusaur"}'
+  End
+
   It 'warns when an earlier PATH entry shadows the new install'
     printf '#!/bin/sh\n' > "$NATIVE_TMP/bin/cumaru"
     chmod +x "$NATIVE_TMP/bin/cumaru"

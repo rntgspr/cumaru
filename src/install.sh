@@ -75,7 +75,16 @@ fi
 mkdir -p "$CONFIG_DIR"
 CONFIG_TMP="$(mktemp "$CONFIG_DIR/.cumaru.json.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"; rm -f "$CONFIG_TMP"' EXIT
-printf '{"version":"%s"}\n' "$VERSION" > "$CONFIG_TMP"
+# Keep the encoder selected by `cumaru model pull` across reinstalls and upgrades.
+MODEL=""
+if [[ -f "$CONFIG_DIR/cumaru.json" ]]; then
+  MODEL="$(grep -o '"model"[[:space:]]*:[[:space:]]*"[a-z0-9.-]*"' "$CONFIG_DIR/cumaru.json" | head -n 1 || true)"
+fi
+if [[ -n "$MODEL" ]]; then
+  printf '{"version":"%s",%s}\n' "$VERSION" "$MODEL" > "$CONFIG_TMP"
+else
+  printf '{"version":"%s"}\n' "$VERSION" > "$CONFIG_TMP"
+fi
 chmod 600 "$CONFIG_TMP"
 
 PRIVILEGE=(env)

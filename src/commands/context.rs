@@ -208,11 +208,11 @@ fn execute(
     )?;
     say!(
         "cumaru context: backend={} (experimental relevance scale)",
-        if encoder.is_some() {
-            "bge-micro-v2"
-        } else {
-            "lightweight"
-        }
+        encoder.as_ref().map_or("lightweight", |encoder| encoder
+            .identity
+            .split('@')
+            .next()
+            .unwrap_or_default())
     );
 
     let mut records = Vec::new();

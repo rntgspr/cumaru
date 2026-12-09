@@ -14,6 +14,146 @@
         {"file": "tokenizer.json", "bytes": 711661, "sha256": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448"},
         {"file": "config.json", "bytes": 745, "sha256": "86d7047bf568a9263c7020fb4950741b19b1df3de3539385d83d9e3df1e56c5b"}
       ]
+    },
+    {
+      "name": "venusaur",
+      "profile": "bert-mean-v1",
+      "repository": "Mihaiii/Venusaur",
+      "revision": "0dc817f0addbb7bab8feeeeaded538f9ffeb3419",
+      "license": "MIT",
+      "source": "https://huggingface.co/Mihaiii/Venusaur",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 62465680, "sha256": "156348e7783707a4d03c5df5d139eb933245de27ab41910a06f411efc5a5cf2d"},
+        {"file": "tokenizer.json", "bytes": 711649, "sha256": "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854"},
+        {"file": "config.json", "bytes": 591, "sha256": "e78cb4b256c79ac3a3dfc096761842eb2f393f685362ee0c974149dbfa7db255"}
+      ]
+    },
+    {
+      "name": "bulbasaur",
+      "profile": "bert-mean-v1",
+      "repository": "Mihaiii/Bulbasaur",
+      "revision": "6876f839e18ae36224049a41194a431953f08747",
+      "license": "MIT",
+      "source": "https://huggingface.co/Mihaiii/Bulbasaur",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 69565312, "sha256": "32500c79de71f784dd44d2b1892a33bc1c58ae67a1447cff127d7f031bb3c601"},
+        {"file": "tokenizer.json", "bytes": 711649, "sha256": "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854"},
+        {"file": "config.json", "bytes": 593, "sha256": "8db403d251a8c957e1bee4e2df43631ae3af86a0d3c3955d11625f6791b74663"}
+      ]
+    },
+    {
+      "name": "paraphrase-minilm-l3-v2",
+      "profile": "bert-mean-v1",
+      "repository": "sentence-transformers/paraphrase-MiniLM-L3-v2",
+      "revision": "4ca70771034acceecb2e72475f72050fcdde4ddc",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/sentence-transformers/paraphrase-MiniLM-L3-v2",
+      "max_tokens": 128,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 69569488, "sha256": "cf1e4e2d420c664973037c3c73125d7a8fc69952495093ef8f50596f8943a433"},
+        {"file": "tokenizer.json", "bytes": 466248, "sha256": "a9576e4dadfe7f78f071a1c00ba6902cc83ec6ed7e9b590ee974950bd4d54393"},
+        {"file": "config.json", "bytes": 629, "sha256": "fc00f0ca1c3380f17937a4050908dd2cf743c36bebe437cf448b8aa4e7ddfe4d"}
+      ]
+    },
+    {
+      "name": "mxbai-embed-xsmall-v1",
+      "profile": "bert-mean-v1",
+      "repository": "mixedbread-ai/mxbai-embed-xsmall-v1",
+      "revision": "e6ac24e5d6efb8782b59de1647b3ececb4ece94e",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mixedbread-ai/mxbai-embed-xsmall-v1",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 48190272, "sha256": "8a1a58f701e103c02ad3a519c04293f57e037b7a47aaac184466d6dd3e76708e"},
+        {"file": "tokenizer.json", "bytes": 711661, "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"},
+        {"file": "config.json", "bytes": 675, "sha256": "55f755d351fd04b0fef37760e07e195eb47e15f7aed6fc42d9be3dde3d38bca4"}
+      ]
+    },
+    {
+      "name": "all-minilm-l6-v2",
+      "profile": "bert-mean-v1",
+      "repository": "sentence-transformers/all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
+      "max_tokens": 256,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 90868376, "sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db"},
+        {"file": "tokenizer.json", "bytes": 466247, "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"},
+        {"file": "config.json", "bytes": 612, "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41"}
+      ]
+    },
+    {
+      "name": "msmarco-minilm-l6-v3",
+      "profile": "bert-mean-v1",
+      "repository": "sentence-transformers/msmarco-MiniLM-L6-v3",
+      "revision": "fea93b3df3924e5649a4e322c345f951239d2c13",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/sentence-transformers/msmarco-MiniLM-L6-v3",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 90868376, "sha256": "44d07b17c326e86f6e1af597e1f6e04d44232f18cf46be1aaaf9dacdabf5b1ed"},
+        {"file": "tokenizer.json", "bytes": 466081, "sha256": "5fd1c882abbd30517dced455a2c9768945ec726b96727927e4959348d9de550b"},
+        {"file": "config.json", "bytes": 627, "sha256": "76a2cb193ea961595167d17433fe921fa46f07517120a62437cf8f40f7abb778"}
+      ]
+    },
+    {
+      "name": "gist-all-minilm-l6-v2",
+      "profile": "bert-mean-v1",
+      "repository": "avsolatorio/GIST-all-MiniLM-L6-v2",
+      "revision": "ea89dfad053bba14677bb784a4269898abbdce44",
+      "license": "MIT",
+      "source": "https://huggingface.co/avsolatorio/GIST-all-MiniLM-L6-v2",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 90864192, "sha256": "53fd66a5d3df4fe4c211ed94cde5e6b50f2bffd0a96307556d54fd83d367143b"},
+        {"file": "tokenizer.json", "bytes": 711661, "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"},
+        {"file": "config.json", "bytes": 673, "sha256": "d865406466e6b3042d34026206a81bfcd2f4afeff81875a5632330f9a4543011"}
+      ]
+    },
+    {
+      "name": "ivysaur",
+      "profile": "bert-mean-v1",
+      "repository": "Mihaiii/Ivysaur",
+      "revision": "65914d976f45beb4bda7485c39d88865b4ce6554",
+      "license": "MIT",
+      "source": "https://huggingface.co/Mihaiii/Ivysaur",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 90864192, "sha256": "330415ca953730e98bfa032eb80889bcf76fb02b228e8ecc82af0174df0769be"},
+        {"file": "tokenizer.json", "bytes": 711649, "sha256": "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854"},
+        {"file": "config.json", "bytes": 593, "sha256": "84a60bf86ca953a6d38b959a15c75e01b5fcdc248e2ab29570147d78a6e5ce0a"}
+      ]
+    },
+    {
+      "name": "paraphrase-minilm-l6-v2",
+      "profile": "bert-mean-v1",
+      "repository": "sentence-transformers/paraphrase-MiniLM-L6-v2",
+      "revision": "c9a2bfebc254878aee8c3aca9e6844d5bbb102d1",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/sentence-transformers/paraphrase-MiniLM-L6-v2",
+      "max_tokens": 128,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 90868373, "sha256": "2ce4480dc3b2f8edeee50c43765c72768e79fc0113d3f73773dded4887cca298"},
+        {"file": "tokenizer.json", "bytes": 466081, "sha256": "5fd1c882abbd30517dced455a2c9768945ec726b96727927e4959348d9de550b"},
+        {"file": "config.json", "bytes": 629, "sha256": "aed58fca2ba858ac31c042053f99deff1717ca0e7430335d316d58b2d13a046b"}
+      ]
+    },
+    {
+      "name": "gte-small",
+      "profile": "bert-mean-v1",
+      "repository": "thenlper/gte-small",
+      "revision": "17e1f347d17fe144873b1201da91788898c639cd",
+      "license": "MIT",
+      "source": "https://huggingface.co/thenlper/gte-small",
+      "max_tokens": 512,
+      "artifacts": [
+        {"file": "model.safetensors", "bytes": 66746168, "sha256": "9a1eb90bbac323ea08aa5629b624fe6ae75db121b904799c2266a1e2c2de22d2"},
+        {"file": "tokenizer.json", "bytes": 711661, "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"},
+        {"file": "config.json", "bytes": 583, "sha256": "00273cdfb3e05c7304d180270bdef8adae45023e7bdfc396338bdd815943dc59"}
+      ]
     }
   ]
 }

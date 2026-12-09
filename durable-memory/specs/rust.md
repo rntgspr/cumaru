@@ -188,7 +188,8 @@ command guides under `docs/` describe the native contract.
     naming the asset and download URL. Other download failures retain cURL's
     diagnostic and do not claim the release file is missing.
 12. After binary publication, the invoking user's `~/.config/cumaru.json` is
-    replaced with `{"version":"X.Y.Z"}` using mode 600.
+    replaced with `{"version":"X.Y.Z"}` using mode 600, keeping an existing
+    `model` key written by `cumaru model pull`.
     The executable name is `cumaru`; the temporary `cuma` name is retired.
     Asset names and internal package
     identity remain `cumaru`. No other global fields are defined yet.

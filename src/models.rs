@@ -1,4 +1,4 @@
-//! Closed model packages and CPU embeddings; Candle executes TaylorAI's BGE Micro: https://huggingface.co/TaylorAI/bge-micro-v2
+//! Closed model packages and CPU embeddings; Candle executes the selected `bert-mean-v1` encoder (default TaylorAI's BGE Micro: https://huggingface.co/TaylorAI/bge-micro-v2).
 
 use candle_core::{DType, Device, Tensor};
 use candle_nn::VarBuilder;
@@ -65,26 +65,104 @@ pub(crate) fn known(name: &str) -> Result<Model, String> {
         .ok_or_else(|| format!("unsupported model name: {}", crate::text::shell_quote(name)))
 }
 
-/// Validate the complete remote inventory against exactly the packages this binary supports.
+/// Keep only remote entries whose exact metadata this binary supports, so newer catalog rows never break it.
 fn parse_catalog(bytes: &[u8]) -> Result<Catalog, String> {
-    let catalog: Catalog =
+    let mut catalog: Catalog =
         serde_json::from_slice(bytes).map_err(|e| format!("invalid model catalog: {e}"))?;
     let mut seen = BTreeSet::new();
 
-    if catalog.version != 1 || catalog.models.is_empty() {
-        return Err("unsupported or empty model catalog".into());
+    if catalog.version != 1 {
+        return Err("unsupported model catalog version".into());
     }
 
     for entry in &catalog.models {
-        if !seen.insert(&entry.name) || known(&entry.name)? != *entry {
-            return Err(format!(
-                "model metadata is incompatible with this binary: {}",
-                entry.name
-            ));
+        if !seen.insert(entry.name.clone()) {
+            return Err(format!("duplicate model catalog entry: {}", entry.name));
         }
     }
 
+    catalog
+        .models
+        .retain(|entry| known(&entry.name).is_ok_and(|supported| supported == *entry));
+
+    if catalog.models.is_empty() {
+        return Err("remote catalog has no model supported by this binary".into());
+    }
+
     Ok(catalog)
+}
+
+/// Locate the machine-global `cumaru.json` beside the model cache root, both under the same HOME.
+fn config_file(root: &Path) -> Result<PathBuf, String> {
+    root.parent()
+        .map(|home| home.join(".config").join("cumaru.json"))
+        .ok_or_else(|| "model cache root has no parent".into())
+}
+
+/// Read the machine-global selected encoder, defaulting to `bge-micro-v2` when the file or key is absent.
+pub(crate) fn selected(root: &Path) -> Result<Model, String> {
+    let path = config_file(root)?;
+
+    let name = match fs::read(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(format!("{}: {error}", path.display())),
+        Ok(bytes) => {
+            let value: serde_json::Value = serde_json::from_slice(&bytes)
+                .map_err(|e| format!("invalid {}: {e}", path.display()))?;
+
+            match &value["model"] {
+                serde_json::Value::Null => None,
+                serde_json::Value::String(name) => Some(name.clone()),
+                _ => return Err(format!("{}: model must be a string", path.display())),
+            }
+        }
+    };
+
+    known(name.as_deref().unwrap_or("bge-micro-v2"))
+}
+
+/// Record the selected encoder in `cumaru.json`, preserving every other key and replacing the file by rename.
+fn select(root: &Path, name: &str) -> Result<(), String> {
+    let path = config_file(root)?;
+    let directory = path.parent().ok_or("config path has no parent")?;
+
+    let mut value = match fs::read(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+        Err(error) => return Err(format!("{}: {error}", path.display())),
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|e| format!("invalid {}: {e}", path.display()))?,
+    };
+
+    value
+        .as_object_mut()
+        .ok_or_else(|| format!("{} is not a JSON object", path.display()))?
+        .insert("model".into(), name.into());
+
+    fs::create_dir_all(directory).map_err(|e| e.to_string())?;
+    let staging = directory.join(format!(
+        ".cumaru.json.{}-{}",
+        std::process::id(),
+        crate::paths::nonce()
+    ));
+    let mut bytes = serde_json::to_vec(&value).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    let result: std::io::Result<()> = (|| {
+        fs::write(&staging, bytes)?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&staging, fs::Permissions::from_mode(0o600))?;
+        }
+
+        fs::rename(&staging, &path)
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&staging);
+    }
+
+    result.map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Pin the GitHub catalog to one main commit and return no invented inventory on failure.
@@ -195,9 +273,9 @@ fn released(directory: &Path) -> Result<bool, String> {
     }
 }
 
-/// Disable the supported cached encoder offline, retaining every package file and creating no absent cache.
+/// Disable the selected cached encoder offline, retaining every package file and creating no absent cache.
 pub(crate) fn release(root: &Path) -> Result<bool, String> {
-    let directory = root.join(known("bge-micro-v2")?.name);
+    let directory = root.join(selected(root)?.name);
     safe_directory(&directory)?;
 
     if !directory.exists() || released(&directory)? {
@@ -235,6 +313,7 @@ pub(crate) fn install(
             fs::remove_file(directory.join(RELEASED)).map_err(|e| e.to_string())?;
         }
 
+        select(root, &entry.name)?;
         return Ok(false);
     }
 
@@ -254,7 +333,7 @@ pub(crate) fn install(
     let nonce = crate::paths::nonce();
     let staging = root.join(format!(".{}-{}-{nonce}", entry.name, std::process::id()));
     fs::create_dir(&staging).map_err(|e| e.to_string())?;
-    let result = (|| {
+    let result: Result<bool, String> = (|| {
         for (file, bytes) in files {
             fs::write(staging.join(file), bytes).map_err(|e| e.to_string())?;
         }
@@ -280,13 +359,16 @@ pub(crate) fn install(
         let _ = fs::remove_dir_all(&staging);
     }
 
-    result
+    result?;
+    select(root, &entry.name)?;
+
+    Ok(true)
 }
 
 /// Discover the enabled cached encoder offline; absence or explicit release permits fallback, invalid active packages fail.
 pub(crate) fn local(root: &Path) -> Result<Option<Encoder>, String> {
     safe_directory(root)?;
-    let entry = known("bge-micro-v2")?;
+    let entry = selected(root)?;
     let directory = root.join(&entry.name);
 
     match fs::symlink_metadata(&directory) {
@@ -495,6 +577,71 @@ mod tests {
         let entry = value["models"][0].clone();
         value["models"].as_array_mut().unwrap().push(entry);
         assert!(parse_catalog(&serde_json::to_vec(&value).unwrap()).is_err());
+    }
+
+    /// Ignore remote rows this binary does not know, so catalog growth never breaks older list/pull.
+    #[test]
+    fn catalog_tolerates_unknown_entries() {
+        let mut value: serde_json::Value = serde_json::from_str(CATALOG).unwrap();
+        let mut future = value["models"][0].clone();
+        future["name"] = "future-model".into();
+        let mut changed = value["models"][1].clone();
+        changed["revision"] = "0".repeat(40).into();
+        let models = value["models"].as_array_mut().unwrap();
+        let supported = models.len() - 1;
+        models.remove(1);
+        models.push(future);
+        models.push(changed);
+
+        let catalog = parse_catalog(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(catalog.models.len(), supported);
+        assert!(
+            catalog
+                .models
+                .iter()
+                .all(|entry| entry.name != "future-model")
+        );
+    }
+
+    /// Default without a config, follow each pull's choice, preserve other keys, and release only the selection.
+    #[test]
+    fn pull_selects_the_global_encoder() {
+        let parent = scratch("select");
+        let root = parent.join("cache");
+        let config = parent.join(".config/cumaru.json");
+        assert_eq!(selected(&root).unwrap().name, "bge-micro-v2");
+        fs::create_dir(parent.join(".config")).unwrap();
+        fs::write(&config, "{\"version\":\"1.2.3\"}\n").unwrap();
+        assert_eq!(selected(&root).unwrap().name, "bge-micro-v2");
+
+        let bytes = b"fixture";
+        let fixture = |name: &str| {
+            let mut entry = known(name).unwrap();
+            for artifact in &mut entry.artifacts {
+                artifact.bytes = bytes.len();
+                artifact.sha256 = format!("{:x}", Sha256::digest(bytes));
+            }
+            entry
+        };
+
+        assert!(install(&root, &fixture("bge-micro-v2"), |_| Ok(bytes.to_vec())).unwrap());
+        assert_eq!(selected(&root).unwrap().name, "bge-micro-v2");
+        assert!(install(&root, &fixture("venusaur"), |_| Ok(bytes.to_vec())).unwrap());
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+        assert_eq!(value["model"], "venusaur");
+        assert_eq!(value["version"], "1.2.3");
+
+        assert!(release(&root).unwrap());
+        assert!(released(&root.join("venusaur")).unwrap());
+        assert!(!released(&root.join("bge-micro-v2")).unwrap());
+
+        fs::write(&config, "{\"model\":\"../escape\"}").unwrap();
+        assert!(selected(&root).is_err());
+        fs::write(&config, "{\"model\":7}").unwrap();
+        assert!(selected(&root).is_err());
+        fs::write(&config, "not json").unwrap();
+        assert!(selected(&root).is_err());
+        fs::remove_dir_all(parent).unwrap();
     }
 
     /// Preserve a legacy root and create nothing on absence or failed download/checksum.

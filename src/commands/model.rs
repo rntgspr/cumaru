@@ -15,9 +15,9 @@ pub struct ModelArgs {
 enum Action {
     /// Read the fixed supported-model catalog from GitHub main.
     List,
-    /// Download and enable a catalog model, reusing a verified local package.
+    /// Download, enable, and select a catalog model in ~/.config/cumaru.json, reusing a verified local package.
     Pull { name: String },
-    /// Disable the cached encoder without deleting its files; use lightweight ranking.
+    /// Disable the selected cached encoder without deleting its files; use lightweight ranking.
     Release,
 }
 

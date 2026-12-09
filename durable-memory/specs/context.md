@@ -25,12 +25,17 @@ canonical in [context](../../docs/context.md) and [model](../../docs/model.md).
    `--scope` filters ranking, `--warm`, and `--reset`. Absent listed paths
    are skipped silently by ranking and warm; only doctor reports them. Callers: `update --apply` warms every scope
    warn-only; doctor warms `adopter` per [doctor](doctor.md) invariant 7.
-2. A valid enabled cached BGE Micro is preferred; absence or explicit release permits
-   the lightweight fallback. Invalid enabled packages, unsafe cache paths, and invalid
+2. The encoder is the one selected by `model` in `~/.config/cumaru.json`
+   (`bge-micro-v2` when absent); `model pull NAME` writes that key, keeping
+   other keys, and the installer preserves it. A valid enabled cached selected
+   package is preferred; absence or explicit release permits the lightweight
+   fallback. An unknown or malformed selection fails. Invalid enabled packages, unsafe cache paths, and invalid
    release markers fail. There is no automatic download or model training.
 3. The binary embeds a closed compatibility catalog, never pretrained weights.
-   Model list/pull read the GitHub catalog at one main SHA and reject entries whose
-   exact metadata is unsupported by the binary. Artifact downloads pin the model SHA.
+   Model list/pull read the GitHub catalog at one main SHA and ignore entries whose
+   exact metadata is unsupported by the binary, so catalog growth does not break
+   binaries that include this rule; older binaries still reject the whole catalog.
+   Every shipped entry uses the `bert-mean-v1` profile. Artifact downloads pin the model SHA.
 4. Shared model storage is independent of adopter config/domain/adapter selection.
    Legacy root contents, user version JSON, other models, and project files survive.
 5. Complete verification precedes model publication or reactivation. Valid identical
@@ -63,7 +68,7 @@ canonical in [context](../../docs/context.md) and [model](../../docs/model.md).
 | `src/commands/model.rs` | List/pull/release CLI and reporting. |
 | `src/models.rs` | Closed catalog, cache safety, integrity/publication, offline encoder loading and token-aware inference. |
 | `src/vectors.rs` | Per-scope token-ID-addressed chunk vector cache, stale/legacy-file cleanup, and its `.gitignore` entry. |
-| `models/catalog.json` | Initial pinned BGE package metadata and compatibility inventory. |
+| `models/catalog.json` | Pinned `bert-mean-v1` package metadata (BGE Micro plus ten encoders) and compatibility inventory. |
 | `src/commands/context.rs` | `meta.context` scope resolution, path validation and source glob filtering, safe host inventory, backend choice, diagnostics, sorting, and TSV emission. |
 | `src/relevance.rs` | Dependency-free lexical features and compact numerical head. |
 | `src/distribution.rs` | Existing bounded cURL download shared by catalog/package reads. |

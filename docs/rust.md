@@ -58,8 +58,8 @@ The binary installer remains a Bash script at `src/install.sh`; Bash also
 runs installed session hooks. Deprecating the Bash CLI does not remove those
 native distribution components.
 
-The installer publishes `/usr/local/bin/cumaru` and records only the version
-in `~/.config/cumaru.json`. It does not remove or replace a legacy `~/.cumaru`
+The installer publishes `/usr/local/bin/cumaru` and records the version in
+`~/.config/cumaru.json`, keeping the `model` selected by `cumaru model pull`. It does not remove or replace a legacy `~/.cumaru`
 snapshot, another PATH entry, or the former `cuma` binary. Resolve old aliases
 and PATH precedence deliberately when switching executables.
 

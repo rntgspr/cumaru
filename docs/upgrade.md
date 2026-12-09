@@ -13,7 +13,7 @@ The installer downloads the `cumaru-<target>` asset for the detected platform,
 verifies that its `--version` equals `cumaru <version>`, publishes it to
 `/usr/local/bin/cumaru` (using sudo only for destination writes when needed),
 and records `{"version":"X.Y.Z"}` in the invoking user's
-`~/.config/cumaru.json`. There is no `main` fallback and no source snapshot.
+`~/.config/cumaru.json`, keeping its `model` selection. There is no `main` fallback and no source snapshot.
 Bare `upgrade` does not compare versions first: it installs the latest release
 tag even when the running build is newer, so run `upgrade --check` before it.
 
