@@ -92,7 +92,7 @@ jobs:
           fi
           if [[ "$ASSET" == cumaru-aarch64-unknown-linux-musl ]]; then
             sudo apt-get install -y qemu-user
-            bash -x scripts/check-arm64-baseline.sh "$binary"
+            scripts/check-arm64-baseline.sh "$PWD/$binary"
           fi
           mkdir -p dist
           cp "$binary" "dist/$ASSET"

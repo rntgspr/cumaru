@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-binary="${1:?usage: check-arm64-baseline.sh <binary> [model-dir]}"
+binary="$(realpath "${1:?usage: check-arm64-baseline.sh <binary> [model-dir]}")"
 model="${2:-}"
 cpu=cortex-a53
 qemu="$(command -v qemu-aarch64 || command -v qemu-aarch64-static || true)"
