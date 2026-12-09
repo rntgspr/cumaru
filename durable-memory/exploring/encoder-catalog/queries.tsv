@@ -1,0 +1,22 @@
+find the cause of a failing test before patching it	^disciplines/systematic-debugging\.md
+write a failing test first and only then the code	^disciplines/test-driven-development\.md
+avoid building features nobody has asked for yet	^disciplines/yagni\.md
+prove the work is finished by running a command and reading its output	^disciplines/verification\.md
+how to respond to reviewer comments on my change	^disciplines/receiving-code-review\.md
+keep the solution as simple as possible	^disciplines/kiss\.md
+one authoritative place for a rule instead of copies	^disciplines/dry\.md
+which other parts are affected downstream by my change	^disciplines/blast-radius\.md
+when should a function have a comment	^disciplines/code-comments\.md
+what colors and fonts does the website use	^specs/styles/
+where are the public documentation entry points described	^specs/documentation/
+page explaining the context command, encoder versus fallback	^plans/maintenance-context-explainer/|ContextComparison|ContextGraphic|routes/context/
+branch diagram for the tree walk explainer	^plans/maintenance-tree-explainer/|TreeWalk|TreeAnatomy|routes/tree/
+outline graphic for the map command	^plans/maintenance-map-explainer/|MapGraphic|routes/map/
+top navigation bar of the site	SiteHeader\.svelte
+links at the bottom of every page	SiteFooter\.svelte
+shader that draws the animated hero background	sunbreak\.frag|HeroBackdrop\.svelte
+copy to clipboard button on code snippets	CodeBlock\.svelte
+what the lead role is responsible for	^roles/lead\.md
+template for handing a task over to the next agent	^templates/handoff\.md
+how do deploys and the production branch work	^domain\.md
+installation commands shown on the home page	data/install\.ts|HomeInstall\.svelte

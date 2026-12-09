@@ -4,4 +4,4 @@ summary: Ideas not yet committed as plans or issues; each entry is promoted or d
 
 # Exploring
 
-- [Encoder catalog](encoder-catalog/index.md): candidate embedding models beyond BGE Micro for `cumaru context`.
+- [Encoder catalog](encoder-catalog/index.md): eleven selectable `cumaru context` encoders and their benchmark; default stays the lightweight scorer.

@@ -1,5 +1,5 @@
 ---
-summary: Ten Hugging Face encoders fit bert-mean-v1 unchanged; a 2026-12-07 benchmark found none better than bge-micro-v2, so dropping is the current lean.
+summary: All eleven bert-mean-v1 encoders ship and are selectable; a 2026-12-09 22-query benchmark puts mxbai-embed-xsmall-v1, all-minilm-l6-v2, and ivysaur ahead of bge-micro-v2 at about 2x warm time; the lightweight scorer stays the default.
 ---
 
 # Encoder catalog
@@ -122,6 +122,51 @@ first only under `mxbai-embed-xsmall-v1`, by 3.96 vs 3.74. With n=10 and
 author-biased vocabulary, every gap is within noise: no candidate beats the
 shipped encoder, and `gte-small` pays 3.9x warm time for parity.
 
+## Full catalog benchmark
+
+2026-12-09, `bench.sh` on a copy of cumaru.dev (`meta.context` framework, adopter,
+and `src` source scopes), 22 queries from [`queries.tsv`](queries.tsv), cumaru
+0.15.7 local build, Apple Silicon CPU. Warm is cold `context --reset --warm`;
+query is the total for all 22 queries; margin is the mean top-1 minus top-2 score.
+
+| Model | Warm s | Query s | Score /22 | Top-1 | Top-5 | Margin |
+|---|---|---|---|---|---|---|
+| `mxbai-embed-xsmall-v1` | 64.1 | 7.0 | 18.0 | 16 | 20 | 0.69 |
+| `all-minilm-l6-v2` | 62.4 | 9.5 | 18.0 | 15 | 21 | 0.70 |
+| `ivysaur` | 64.4 | 9.6 | 18.0 | 15 | 21 | 0.24 |
+| `gist-all-minilm-l6-v2` | 68.1 | 9.9 | 17.5 | 15 | 20 | 0.23 |
+| `bge-micro-v2` (default) | 33.1 | 6.0 | 16.5 | 14 | 19 | 0.44 |
+| `paraphrase-minilm-l3-v2` | 31.4 | 8.1 | 16.0 | 14 | 18 | 0.61 |
+| `gte-small` | 133.4 | 8.7 | 15.5 | 14 | 17 | 0.15 |
+| `bulbasaur` | 31.4 | 8.0 | 13.5 | 11 | 16 | 0.18 |
+| `venusaur` | 21.1 | 7.5 | 13.0 | 11 | 15 | 0.44 |
+| `msmarco-minilm-l6-v3` | 63.5 | 10.4 | 13.0 | 11 | 15 | 0.62 |
+| `paraphrase-minilm-l6-v2` | 65.1 | 9.9 | 13.0 | 10 | 16 | 0.71 |
+
+Every model ranks seven queries first (debugging, TDD, comments, documentation
+entry points, the context explainer, code block, and lead role); the spread comes
+from the design-language spec, the site header, blast radius, YAGNI, and deploy. No model
+finds the hand-off template within the top 10, which points at the query or the
+template's placeholder text rather than the encoders.
+
+Reading: the three 18/22 encoders gain 1.5 points (about two queries) over
+`bge-micro-v2` for roughly 2x warm time; `mxbai-embed-xsmall-v1` pairs that with
+the fastest 6-layer query time and the widest margin. `venusaur` is fastest but
+loses 3.5 points; `gte-small` is slowest without a quality gain. One author wrote
+the queries over one adopter, so the gap is suggestive, not settled.
+
+## Rerunning the benchmark
+
+[`bench.sh`](bench.sh) copies an adopter, then per catalog encoder measures cold
+`context --reset --warm` time, total query time, and ranking over
+[`queries.tsv`](queries.tsv) (query, expected-path regex; 1 point at rank 1, 0.5 in
+the top 5). Models live in a separate bench HOME, so the real cache and selection
+are untouched:
+
+```bash
+durable-memory/exploring/encoder-catalog/bench.sh ../cumaru.dev
+```
+
 ## Open questions
 
 - Would a larger, adopter-independent query set separate `mxbai-embed-xsmall-v1`
@@ -132,9 +177,10 @@ shipped encoder, and `gte-small` pays 3.9x warm time for parity.
 
 ## Exits
 
-- Promote: open an issue to benchmark the shortlist and pin the winners.
-- Drop (current lean): keep `bge-micro-v2` as the only encoder; Venusaur is the
-  only speed option and loses a little ranking quality.
+- Shipped 2026-12-09: all eleven encoders are in the catalog and selectable with
+  `cumaru model pull NAME` ([Models guide](../../../docs/model.md#selection)).
+- Default unchanged: without a pulled encoder, context keeps the lightweight
+  scorer, which stays the planned focus; encoders remain an explicit opt-in.
 
 ## Sources
 
