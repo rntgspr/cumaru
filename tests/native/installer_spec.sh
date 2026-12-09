@@ -68,13 +68,24 @@ Describe 'native scratch installer (issue 180)'
   AfterEach 'native_cleanup'
 
   It 'publishes one verified executable and config inside the scratch prefix'
+    export PATH="$PREFIX:$PATH"
     When call run_installer
     The status should be success
     The output should include "Installed cumaru 9.9.9 to $PREFIX/cumaru"
-    The error should be present
+    The error should equal ''
     The contents of file "$PREFIX/cumaru" should equal "$(cat "$RELEASE/$ASSET")"
     The contents of file "$HOME/.config/cumaru.json" should equal '{"version":"9.9.9"}'
     The result of function prefix_files should equal cumaru
+  End
+
+  It 'warns when an earlier PATH entry shadows the new install'
+    printf '#!/bin/sh\n' > "$NATIVE_TMP/bin/cumaru"
+    chmod +x "$NATIVE_TMP/bin/cumaru"
+    When call run_installer
+    The status should be success
+    The output should include "Installed cumaru 9.9.9 to $PREFIX/cumaru"
+    The error should equal "Warning: $NATIVE_TMP/bin/cumaru precedes $PREFIX/cumaru in PATH; remove it or reorder PATH to use this install."
+    The contents of file "$PREFIX/cumaru" should equal "$(cat "$RELEASE/$ASSET")"
   End
 
   It 'publishes nothing when the asset download fails'

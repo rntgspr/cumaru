@@ -107,7 +107,7 @@ Describe 'native doctor health matrix adapted from legacy cli/doctor_spec.sh'
 
   It 'lets overlapping doctors refresh the reference concurrently'
     rm -r "$PROJECT/.cumaru/.cache"
-    When call sh -c 'cd "$1" && for i in 1 2 3 4; do "$2" doctor --quiet > "out$i" 2>&1 & done; status=0; for job in $(jobs -p); do wait "$job" || status=1; done; rm -f out1 out2 out3 out4; exit "$status"' sh "$PROJECT" "$CLI"
+    When call sh -c 'cd "$1" && pids=; for i in 1 2 3 4; do "$2" doctor --quiet > "out$i" 2>&1 & pids="$pids $!"; done; status=0; for pid in $pids; do wait "$pid" || status=1; done; [ "$status" = 0 ] || cat out1 out2 out3 out4 >&2; rm -f out1 out2 out3 out4; exit "$status"' sh "$PROJECT" "$CLI"
     The status should be success
     The path "$PROJECT/.cumaru/.cache/config-$(date -u +%F).yaml" should be file
   End
