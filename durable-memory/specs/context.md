@@ -47,7 +47,8 @@ canonical in [context](../../docs/context.md) and [model](../../docs/model.md).
    gitignore-style globs walked from their literal prefix: `*`, `?`, and `[]` stay
    within one segment, `**/` spans zero or more directories, and hidden entries
    never match. A missing prefix is skipped like a missing path; an empty match
-   is silent; a malformed glob is a configuration error. Overlapping entries index
+   is silent; a malformed glob is a configuration error. Symlinked hosts found while
+   walking any scope are skipped silently and never followed. Overlapping entries index
    each file once. `framework` and `adopter` entries stay literal
    ([`docs/context.md`](../../docs/context.md#scopes)).
 8. `cumaru context` is an agent command: by default stderr stays empty and

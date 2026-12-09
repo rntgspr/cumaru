@@ -151,7 +151,11 @@ cumaru model list
 cumaru model pull bge-micro-v2
 ```
 
-Models live under `~/.cumaru/<name>/`, outside the binary and project knowledge.
+The catalog holds eleven `bert-mean-v1` encoders; `pull` also selects the one
+`context` uses, recorded per machine in `~/.config/cumaru.json` (see
+[selection](docs/model.md#selection)). Without a pulled encoder, `context` keeps
+the lightweight scorer. Models live under `~/.cumaru/<name>/`, outside the binary
+and project knowledge.
 After download, queries work offline. `cumaru model release` restores lightweight
 ranking while retaining the package; pull verifies and re-enables it. See [context](docs/context.md) and
 [model management](docs/model.md) for limits and score interpretation.

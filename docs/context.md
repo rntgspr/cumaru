@@ -79,14 +79,15 @@ one scope; without it all three are used.
 
 ## Backend selection
 
-- Enabled, valid `~/.cumaru/bge-micro-v2/`: verify the local manifest, sizes, and checksums,
-  then load the encoder with Candle on CPU.
+- Enabled, valid `~/.cumaru/NAME/` for the encoder selected in `~/.config/cumaru.json`
+  (`bge-micro-v2` when unset; see [selection](model.md#selection)): verify the local
+  manifest, sizes, and checksums, then load the encoder with Candle on CPU.
 - No supported package or an explicitly released package: use the original compact lexical/numerical scorer.
 - Present invalid, damaged, or incompatible enabled package, unsafe cache paths,
   or an invalid release marker: fail explicitly;
   never silently switch to fallback.
 
-The selected backend is reported on stderr. `context` downloads nothing. Install an optional encoder explicitly with
+The selected backend (encoder name or `lightweight`) is reported on stderr. `context` downloads nothing. Install an optional encoder explicitly with
 [`cumaru model pull`](model.md). `cumaru model release` restores lightweight ranking
 without deleting cached files; pull verifies and re-enables them. Other commands
 do not initialize inference.
@@ -156,7 +157,9 @@ Each file retains its highest fragment score. Query embeddings cannot exceed
 the model's 512-token limit. No persistent document/vector index is implemented.
 
 Code, headings, and links remain textual signals. Links are not followed. Hidden
-descendants are pruned; root/host symlinks and unsafe traversal paths are rejected.
+descendants are pruned; a symlinked `.cumaru/` root and unsafe traversal paths are
+rejected, while symlinked files and directories found while walking are skipped
+silently, never followed.
 Individual UTF-8, read, budget, or traversal failures still let safe rows emit,
 with status 1. Invalid queries, roots, configs, or cached models fail before
 ranking output with no rows. An invalid `config.yaml` (including a pre-v9 config)

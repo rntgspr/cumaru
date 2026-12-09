@@ -122,8 +122,8 @@ documented in [`tests/llms/README.md`](../../tests/llms/README.md).
 6. Agents run with the maintainer's own adapter configuration: global instructions
    and hooks also enter context. Codex project configuration (including its
    hooks) stays untrusted, so Codex runs see only `AGENTS.md` and skills.
-7. `cumaru context` ranks with whatever encoder the maintainer enabled globally
-   (`~/.cumaru/`), or the lightweight backend; search scenarios therefore depend
+7. `cumaru context` ranks with whatever encoder the maintainer selected and enabled
+   globally (`~/.config/cumaru.json` and `~/.cumaru/`), or the lightweight backend; search scenarios therefore depend
    on that state, and a backend change invalidates earlier baselines.
 8. Rubric judgments in each scenario body stay manual; the test scope audit forbids
    AI-backed tests in the deterministic suite.

@@ -646,6 +646,9 @@ fn missing(scope: Scope, entry: &str) -> String {
 }
 
 /// Appends traversal defects as diagnostics, shown relative to `base` with `prefix`.
+///
+/// Symlinked hosts are skipped silently: the walker never follows them, and context
+/// ranks only what lives inside the project.
 fn report(
     defects: Vec<crate::walk::Diagnostic>,
     base: &Path,
@@ -653,6 +656,10 @@ fn report(
     diagnostics: &mut Vec<String>,
 ) {
     for defect in defects {
+        if defect.message == "symlinks are not supported" {
+            continue;
+        }
+
         let rel = defect.path.strip_prefix(base).unwrap_or(&defect.path);
         diagnostics.push(format!(
             "{}: {}",
@@ -807,7 +814,29 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    /// Preserve safe results while reporting invalid UTF-8 and symlinked hosts as failures.
+    /// Skip symlinked hosts silently, ranking the safe files without a partial failure.
+    #[test]
+    #[cfg(unix)]
+    fn symlinked_hosts_are_skipped() {
+        let root = fixture("symlinks");
+        fs::write(root.join("project/safe.md"), "egg recipes").unwrap();
+        std::os::unix::fs::symlink("safe.md", root.join("project/link.md")).unwrap();
+        std::os::unix::fs::symlink(&root, root.join("project/outside")).unwrap();
+        assert!(
+            execute(
+                Some("egg recipes"),
+                &root.join("project"),
+                &Ok(root.join("cache")),
+                false,
+                None,
+                None
+            )
+            .unwrap()
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Preserve safe results while reporting invalid UTF-8 hosts as failures.
     #[test]
     #[cfg(unix)]
     fn host_defects_report_partial_failure() {
