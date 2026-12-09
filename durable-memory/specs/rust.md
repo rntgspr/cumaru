@@ -60,7 +60,7 @@ src/build.sh
 ```
 
 An invocation without a subcommand runs `doctor`. Package version
-`0.15.6` is baked into development builds; it is separate from adopter config version 9.
+`0.15.7` is baked into development builds; it is separate from adopter config version 9.
 The latest published release is `0.10.7`; the published Homebrew formula pins
 that release (see [Homebrew distribution](#homebrew-distribution)).
 `version` reports both identities inside an adopter; see [Native version](#native-version).
@@ -1056,10 +1056,11 @@ Linux installation remain unverified and are tracked by
 
 ## Verification
 
-Numeric tag pushes invoke `.github/workflows/release.yml`. Four native runner
-jobs test and build macOS ARM64/x86_64 and Linux ARM64/x86_64 musl, verify the
-tag against package identity, and smoke version/help. Linux binaries must have
-no ELF interpreter. Only a successful complete matrix publishes the four assets
+Numeric tag pushes invoke `.github/workflows/release.yml`. Five native runner
+jobs test and build macOS ARM64/x86_64, Linux ARM64 musl (baseline and FP16) and
+Linux x86_64 musl, verify the tag against package identity, and smoke
+version/help. Linux binaries must have no ELF interpreter. Only a successful
+complete matrix publishes every asset
 and `SHA256SUMS` through a draft release. Checkout and artifact actions declare
 Node.js 24. Actual publication evidence is recorded after the workflow completes.
 Manual dispatch can rebuild an existing numeric tag using the current workflow.

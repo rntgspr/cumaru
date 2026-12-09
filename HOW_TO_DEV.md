@@ -137,7 +137,7 @@ publishes `/usr/local/bin/cumaru`, and records `~/.config/cumaru.json`. It does 
 compile source. Release assets must be published before this route can work;
 local builds and routine test CI do not publish them. The
 [release workflow](.github/workflows/release.yml) runs on plain numeric tag pushes.
-It checks that the tag matches `Cargo.toml`, tests/builds all four targets,
+It checks that the tag matches `Cargo.toml`, tests/builds all five assets,
 smokes each executable, and publishes the complete asset set plus `SHA256SUMS`
 only after every target succeeds. Linux binaries must have no ELF interpreter.
 The workflow can also rebuild an existing tag through `workflow_dispatch`.
