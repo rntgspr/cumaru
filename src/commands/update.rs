@@ -148,22 +148,23 @@ pub fn run(args: UpdateArgs) -> ExitCode {
 fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<(), String> {
     let project = fs::canonicalize(std::env::current_dir().map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    let root = paths::project_destination(&project, ".cumaru")?;
+    let root = paths::project_destination(&project, config::cumaru_dir())?;
     if !root.is_dir() {
         return Err("missing regular .cumaru/ installation".into());
     }
-    let config_path = paths::project_destination(&project, ".cumaru/config.yaml")?;
+    let config_path =
+        paths::project_destination(&project, &format!("{}config.yaml", config::dir_prefix()))?;
     if !config_path.is_file() {
         return Err("missing regular .cumaru/config.yaml".into());
     }
     let original_config = fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-    let index = paths::project_destination(&project, ".cumaru/index.md")?;
+    let index = paths::project_destination(&project, &format!("{}index.md", config::dir_prefix()))?;
     if !index.is_file() {
         return Err("missing regular .cumaru/index.md".into());
     }
     let local = if mode == Mode::Config {
-        let mut docs =
-            yaml_rust2::YamlLoader::load_from_str(&original_config).map_err(|e| e.to_string())?;
+        let mut docs = yaml_rust2::YamlLoader::load_from_str(&original_config)
+            .map_err(|e| format!("cannot parse .cumaru/config.yaml: {e}"))?;
         if docs.len() != 1 {
             return Err("config must contain exactly one YAML document".into());
         }
@@ -184,8 +185,11 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
     {
         return Err("unsafe installed domain".into());
     }
-    let domain = if domain == "base" { "__base" } else { domain };
+    let domain = distribution::source_dir(domain);
     let mut changes = BTreeMap::new();
+
+    // The main config fetched by this run is the doctor postcheck's drift reference (issue 166).
+    let mut fresh_reference = None;
     if args.clear {
         for target in adapter.map(|a| vec![a]).unwrap_or_else(|| {
             vec![
@@ -200,13 +204,21 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
     } else {
         let source = distribution::domain_source(domain)?;
         let bytes = source.read("config.yaml")?;
-        let canonical = config::parse(std::str::from_utf8(&bytes).map_err(|e| e.to_string())?)?;
-        if canonical["domain"] != local["domain"] {
+        let text = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
+
+        // Gates identity on the raw document so a different version routes to migrate before schema validation.
+        let raw = yaml_rust2::YamlLoader::load_from_str(text)
+            .map_err(|e| format!("cannot parse main config.yaml: {e}"))?;
+        let raw = raw.first().ok_or("main config.yaml is empty")?;
+        if raw["domain"] != local["domain"] {
             return Err("main domain differs from installed domain".into());
         }
-        if canonical["version"] != local["version"] {
+        if raw["version"] != local["version"] {
             return Err("main config version differs; use cumaru migrate".into());
         }
+
+        let canonical = config::parse_remote(text)?;
+        fresh_reference = Some(text.to_string());
         config_tree::install_files(&canonical, &source.files.keys().cloned().collect())?;
         println!("source: main ({})", source.revision);
         let content_mode = if mode == Mode::Agent && (args.prose || args.skip_prose) {
@@ -237,7 +249,7 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
                         continue;
                     }
                     matched = true;
-                    let path = format!(".cumaru/{host}");
+                    let path = format!("{}{host}", config::dir_prefix());
                     let source_bytes = source.read(&origin)?;
                     let source_text =
                         std::str::from_utf8(&source_bytes).map_err(|e| e.to_string())?;
@@ -304,6 +316,25 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
         }
     }
     changes.retain(|_, change| change.content != change.original);
+
+    // Refreshed disciplines carry valid strictness before any preview or write (issue 174).
+    let disciplines = format!("{}disciplines/", config::dir_prefix());
+    for change in changes.values() {
+        let Some(name) = change.path.strip_prefix(&disciplines) else {
+            continue;
+        };
+        if name == "index.md" || !name.ends_with(".md") || name.contains('/') {
+            continue;
+        }
+        if let Some(content) = &change.content {
+            let text = std::str::from_utf8(content).map_err(|e| e.to_string())?;
+            let frontmatter = crate::markdown::frontmatter(text)
+                .map_err(|error| format!("{}: {error}", change.path))?;
+            crate::markdown::validate_strictness(&frontmatter["strictness"])
+                .map_err(|error| format!("{}: {error}; nothing was written", change.path))?;
+        }
+    }
+
     for change in changes.values() {
         println!(
             "{}: {}",
@@ -352,7 +383,7 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
     for change in changes.values() {
         publish(&project, change)?;
     }
-    let report = super::doctor::inspect(&root)?;
+    let report = super::doctor::inspect_with(&root, fresh_reference.as_deref())?;
     print!("{}", report.render(true));
     if report.failed() {
         return Err("doctor postcheck failed; published changes remain for review/recovery".into());
@@ -522,7 +553,11 @@ fn artifact_plan(
                 project,
                 changes,
                 path.into(),
-                Some(adapter::markdown(target, existing, &files)?.into_bytes()),
+                Some(
+                    adapter::markdown(target, existing, &files)
+                        .map_err(|e| format!("{path}: {e}"))?
+                        .into_bytes(),
+                ),
                 false,
             )?;
         } else {
@@ -564,14 +599,13 @@ fn recovery(project: &Path) -> Result<(), String> {
     if !status.status.success() || !status.stdout.is_empty() {
         return Err("Git work tree must be clean before update mutation".into());
     }
+    let tracked = [
+        format!("{}config.yaml", config::dir_prefix()),
+        format!("{}index.md", config::dir_prefix()),
+    ];
     for args in [
         vec!["rev-parse", "--verify", "HEAD"],
-        vec![
-            "ls-files",
-            "--error-unmatch",
-            ".cumaru/config.yaml",
-            ".cumaru/index.md",
-        ],
+        vec!["ls-files", "--error-unmatch", &tracked[0], &tracked[1]],
     ] {
         if !Command::new("git")
             .current_dir(project)
@@ -655,10 +689,7 @@ mod tests {
     /// Rejects detected edits before publication and clears only owned skill files, including resources.
     #[test]
     fn preserves_adopter_files_and_concurrent_changes() {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let project =
             std::env::temp_dir().join(format!("cumaru-update-{}-{nonce}", std::process::id()));
         fs::create_dir_all(project.join(".agents/skills/cumaru-old/.resources")).unwrap();

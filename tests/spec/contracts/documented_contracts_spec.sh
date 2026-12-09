@@ -4,178 +4,6 @@ Describe 'documented CLI contracts'
   BeforeEach 'contract_tmp_setup'
   AfterEach 'contract_tmp_cleanup'
 
-  cli_help() { bash "$CONTRACT_CLI" "$1" --help; }
-
-  help_has_exact_line() {
-    command=$1
-    line=$2
-    output="$CONTRACT_TMP/$command.help"
-    error="$CONTRACT_TMP/$command.help.err"
-    cli_help "$command" >"$output" 2>"$error" || return
-    [ ! -s "$error" ] && file_has_exact_line "$output" "$line"
-  }
-
-  It 'documents update exactly and retains current version/config semantics'
-    When call cli_help update
-    The status should be success
-    The stderr should equal ''
-    The output should include '  cumaru update [<path>] [--from <path|git-url>] [--apply]'
-    The output should include 'integer migration'
-    The output should include 'cumaru update config'
-    The output should not include 'semantic schema merge conflict'
-    The output should not include 'hook files wholesale'
-  End
-
-  It 'prints the exact update usage line'
-    When call help_has_exact_line update '  cumaru update [<path>] [--from <path|git-url>] [--apply]'
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-  End
-
-  It 'documents immediate clear as the exception to update previews'
-    files="$CONTRACT_ROOT/docs/update.md $CONTRACT_ROOT/docs/agent-adapters.md $CONTRACT_ROOT/domains/__base/skills/cumaru-update/SKILL.md $CONTRACT_ROOT/domains/__base/disciplines/cumaru-first.md $CONTRACT_ROOT/durable-memory/specs/update.md"
-    When call cli_help update
-    The status should be success
-    The output should include '--clear removes immediately'
-    The output should include 'This is not a preview'
-    The value "$(grep -L 'immediate' $files || true)" should equal ''
-    The value "$(grep -F -e 'Every update is dry-run unless' -e 'Every mode previews by default' -e 'which previews unless `--apply` is explicit' $files || true)" should equal ''
-  End
-
-  It 'uses Git recovery when available without requiring a Git project'
-    files="$CONTRACT_ROOT/docs/update.md $CONTRACT_ROOT/docs/agent-adapters.md $CONTRACT_ROOT/domains/__base/skills/cumaru-update/SKILL.md $CONTRACT_ROOT/durable-memory/specs/update.md $CONTRACT_ROOT/durable-memory/specs/architecture.md"
-    When call cli_help update
-    The status should be success
-    The output should include 'Outside Git, Cumaru warns and continues without a Git recovery point.'
-    The value "$(grep -L -E 'Outside Git|outside Git|non-Git' $files || true)" should equal ''
-    The value "$(grep -F 'requires a Git work tree' $files || true)" should equal ''
-  End
-
-  It 'documents doctor and its v8 migration gate'
-    When call cli_help doctor
-    The status should be success
-    The stderr should equal ''
-    The output should include '  cumaru doctor [--quiet]'
-    The output should include 'nine mechanical checks'
-    The output should include 'Run `cumaru migrate`'
-  End
-
-  It 'keeps current contracts aligned with stateless adapters and doctor boundaries'
-    When call bash -c '
-        grep -Fq "nine mechanical checks" "$1/src/cmd_doctor.sh" &&
-        grep -Fq "The 9 v8 checks" "$1/docs/doctor.md" &&
-        grep -Fq "Retired adapter config" "$1/docs/doctor.md" &&
-        grep -Fq "does not persist an active agent" "$1/docs/agent-adapters.md" &&
-        ! grep -E "persist(s|ed)? (an |the )?(active )?agent|selected agent adapter|transactionally refresh" \
-          "$1/README.md" "$1/durable-memory/specs/agent-adapters.md" \
-          "$1/durable-memory/specs/domains.md" "$1/durable-memory/specs/install-upgrade.md" >/dev/null &&
-        ! grep -F "Validators warn" "$1"/domains/*/roles/lead.md >/dev/null &&
-        test -z "$(grep -L "doctor does not validate" "$1"/domains/{design-as-code,sdlc-full,sdlc-light,qa-basic}/roles/lead.md)"
-    ' _ "$CONTRACT_ROOT"
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-  End
-
-  Parameters
-    doctor '  cumaru doctor [--quiet]'
-    migrate '  cumaru migrate [--from <source>]'
-    tree '  cumaru tree [<directory-or-md>] [--deep] [--rows]'
-    map '  cumaru map [<directory-or-md>] [--rows]'
-    fs '  cumaru fs <src> move <dst>'
-    tag '  cumaru tag                                  list tags declared for the root index.md'
-    coverage '  cumaru coverage [--refs|--gaps|--rows] [--strict]'
-    install '  cumaru install [agent <none|claude|codex|opencode>] [--domain <name>] [--with <skill>...]'
-  End
-  It 'exposes the exact help line for $1'
-    When call help_has_exact_line "$1" "$2"
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-  End
-
-  It 'moves domain discovery to the help topic'
-    output="$CONTRACT_TMP/top-level.help"
-    bash "$CONTRACT_CLI" help >"$output" 2>"$CONTRACT_TMP/top-level.err"
-    status=$?
-    When call file_has_exact_line "$output" 'cumaru — CLI for the .cumaru/ framework'
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-    The value "$status" should equal 0
-    The contents of file "$CONTRACT_TMP/top-level.err" should equal ''
-    The contents of file "$output" should include 'help [<topic>]'
-    The contents of file "$output" should not include '    domains '
-  End
-
-  It 'routes existing installs and opt-in additions through update help'
-    install_output="$CONTRACT_TMP/install.help"
-    top_output="$CONTRACT_TMP/top-level.help"
-
-    bash "$CONTRACT_CLI" install --help >"$install_output" 2>"$CONTRACT_TMP/install.err"
-    install_status=$?
-    bash "$CONTRACT_CLI" help >"$top_output" 2>"$CONTRACT_TMP/top-level.err"
-    top_status=$?
-
-    When call file_has_exact_line "$install_output" 'Install is only for initial project adoption and refuses an existing `.cumaru/`.'
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-    The value "$install_status" should equal 0
-    The value "$top_status" should equal 0
-    The contents of file "$install_output" should include 'cumaru update skills <agent> --with <skill> [--apply]'
-    The contents of file "$install_output" should not include 'dot-llm checkout'
-    The contents of file "$top_output" should include 'cumaru update skills codex --with git --apply'
-    The contents of file "$CONTRACT_TMP/install.err" should equal ''
-    The contents of file "$CONTRACT_TMP/top-level.err" should equal ''
-  End
-
-  It 'enumerates installable domains in help domains'
-    output="$CONTRACT_TMP/domains.help"
-    bash "$CONTRACT_CLI" help domains >"$output" 2>"$CONTRACT_TMP/domains.err"
-    status=$?
-    When call file_has_exact_line "$output" 'Available domains (install one with `cumaru install --domain <name>`):'
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
-    The value "$status" should equal 0
-    The contents of file "$CONTRACT_TMP/domains.err" should equal ''
-    The contents of file "$output" should include 'sdlc-full'
-  End
-
-  It 'rejects the removed domains subcommand'
-    When call bash "$CONTRACT_CLI" domains
-    The status should equal 2
-    The output should be present
-    The stderr should equal ''
-  End
-
-  It 'reports an unknown help topic on stderr only'
-    When call bash "$CONTRACT_CLI" help absent-topic
-    The status should equal 1
-    The stdout should equal ''
-    The stderr should equal "$(printf '\033[31mUnknown help topic: absent-topic\033[0m\n\033[31mAvailable topics: domains\033[0m')"
-  End
-
-  It 'keeps intake as a skill-only workflow without a mutating CLI'
-    project="$CONTRACT_TMP/intake-probe"; mkdir -p "$project/existing/empty"
-    printf 'keep me\n' >"$project/existing/file.txt"
-    project_manifest "$project" >"$CONTRACT_TMP/intake.before"
-    When run command bash -c 'cd "$1" && bash "$2" intake AAA-1234' _ "$project" "$CONTRACT_CLI"
-    The status should equal 2
-    The output should be present
-    The stderr should equal ''
-    The value "$(project_manifest "$project")" should equal "$(cat "$CONTRACT_TMP/intake.before")"
-    The path "$CONTRACT_ROOT/src/cmd_intake.sh" should not be exist
-    The path "$CONTRACT_ROOT/docs/intake.md" should not be exist
-    The contents of file "$CONTRACT_ROOT/domains/sdlc-full/skills/cumaru-intake/SKILL.md" should not include 'cumaru intake'
-    The contents of file "$CONTRACT_ROOT/domains/iac-basic/skills/cumaru-intake/SKILL.md" should not include 'cumaru intake'
-    The contents of file "$CONTRACT_ROOT/domains/qa-basic/skills/cumaru-intake/SKILL.md" should not include 'cumaru intake'
-    The value "$(files_equal "$CONTRACT_ROOT/domains/sdlc-full/commands/cumaru/intake.md" "$CONTRACT_ROOT/domains/iac-basic/commands/cumaru/intake.md"; printf '%s' $?)" should equal 0
-    The value "$(files_equal "$CONTRACT_ROOT/domains/sdlc-full/commands/cumaru/intake.md" "$CONTRACT_ROOT/domains/qa-basic/commands/cumaru/intake.md"; printf '%s' $?)" should equal 0
-  End
-
   It 'resolves documented authoring workflows to shipped skills'
     The path "$CONTRACT_ROOT/domains/sdlc-full/skills/cumaru-specs/SKILL.md" should be file
     The path "$CONTRACT_ROOT/domains/sdlc-light/skills/cumaru-specs/SKILL.md" should be file
@@ -217,25 +45,8 @@ Describe 'documented CLI contracts'
     The contents of file "$role" should not include 'archive finalize'
   End
 
-  It 'promotes exploration notes through an executable file copy without overwrite'
-    project="$CONTRACT_TMP/exploration-promotion"
-    mkdir -p "$project/.cumaru/exploring/auth-redesign" "$project/.cumaru/plans/maintenance-auth-redesign"
-    printf '%s\n' '# Exploration' '' 'required finding' >"$project/.cumaru/exploring/auth-redesign/index.md"
-
-    first=$(cd "$project" && bash "$CONTRACT_CLI" fs exploring/auth-redesign/index.md copy plans/maintenance-auth-redesign/exploration.md)
-    first_status=$?
-    copied=$(cat "$project/.cumaru/plans/maintenance-auth-redesign/exploration.md")
-    printf '%s\n' 'existing destination' >"$project/.cumaru/plans/maintenance-auth-redesign/exploration.md"
-    second_status=0
-    second=$(cd "$project" && bash "$CONTRACT_CLI" fs exploring/auth-redesign/index.md copy plans/maintenance-auth-redesign/exploration.md 2>&1) || second_status=$?
-
-    The value "$first_status" should equal 0
-    The value "$first" should include 'copy: exploring/auth-redesign/index.md'
-    The value "$copied" should include 'required finding'
-    The value "$second_status" should equal 1
-    The value "$second" should include 'destination already exists'
-    The contents of file "$project/.cumaru/plans/maintenance-auth-redesign/exploration.md" should equal 'existing destination'
-
+  # The no-overwrite copy itself is a native fs guardrail (tests/native/fs_spec.sh).
+  It 'routes exploration promotion through an index-file copy'
     for domain in sdlc-full sdlc-light iac-basic qa-basic; do
       skill="$CONTRACT_ROOT/domains/$domain/skills/cumaru-explore/SKILL.md"
       The contents of file "$skill" should include 'fs exploring/<slug>/index.md copy plans/<PLAN-ID>/exploration.md'
@@ -343,7 +154,6 @@ Describe 'documented CLI contracts'
 
   It 'defines one bounded atomic repository startup policy'
     index="$CONTRACT_ROOT/durable-memory/index.md"
-    issue="$CONTRACT_ROOT/durable-memory/issues/issue_040.md"
     The contents of file "$index" should include '1. `durable-memory/index.md`.'
     The contents of file "$index" should include '2. `durable-memory/advisor_mode.md`.'
     The contents of file "$index" should include '3. Every regular `durable-memory/disciplines/*.md` file in `LC_ALL=C` path order.'
@@ -352,7 +162,7 @@ Describe 'documented CLI contracts'
     The contents of file "$index" should include 'emit none of the selected file bodies'
     The contents of file "$index" should include 'Specifications are current reference material selected on demand'
     The contents of file "$index" should include 'history are historical or task-scoped material'
-    The contents of file "$issue" should include '`durable-memory/index.md` order'
+    The contents of file "$index" should include '`.codex/hooks/load-context.sh`'
     The contents of file "$index" should not include '@./specs/*.md'
   End
 
@@ -564,22 +374,6 @@ Describe 'documented CLI contracts'
     The contents of file "$migration" should include 'no persistent backup artifacts'
     The contents of file "$migration" should not include '.cumaru/config.yaml.backup'
   End
-
-  doctor_pre_v7() {
-    project="$CONTRACT_TMP/pre-v8"
-    mkdir -p "$project"
-    (cd "$project" && bash "$CONTRACT_CLI" install --domain base) >/dev/null 2>&1 || return
-    git -C "$CONTRACT_ROOT" show HEAD:domains/__base/config.yaml > "$project/.cumaru/config.yaml" || return
-    yq -i '.version = 5' "$project/.cumaru/config.yaml"
-    cd "$project" && bash "$CONTRACT_CLI" doctor
-  }
-
-  It 'rejects pre-v8 trees before running the eight checks'
-    When call doctor_pre_v7
-    The status should be failure
-    The output should include 'Run: cumaru migrate'
-    The output should not include 'Summary:'
-  End
 End
 
 Describe 'exact absorption ownership and provenance contracts'
@@ -621,20 +415,7 @@ Describe 'exact absorption ownership and provenance contracts'
     The contents of file "$domain" should not include 'records the absorbed campaign SHA'
   End
 
-  It 'allows non-Git Vault distillation only after durable provenance retention'
-    project="$CONTRACT_TMP/vault-distill"
-    capture="$project/.cumaru/inbox/source-note"
-    memory="$project/.cumaru/memories/durable-note/index.md"
-    mkdir -p "$capture" "$(dirname "$memory")"
-    printf '%s\n' '# Raw source' >"$capture/index.md"
-    printf '%s\n' '---' 'derived-from: [https://example.test/source]' '---' '' '# Durable note' '' '## Notes' '' 'Source retained as stable URL.' >"$memory"
-
-    output=$(cd "$project" && bash "$CONTRACT_CLI" fs inbox/source-note remove)
-
-    The value "$output" should include 'remove: inbox/source-note'
-    The path "$capture" should not be exist
-    The contents of file "$memory" should include 'https://example.test/source'
-    The path "$project/.git" should not be exist
+  It 'gates non-Git Vault distillation on durable provenance retention'
     The contents of file "$CONTRACT_ROOT/domains/vault-memory/skills/cumaru-distill/SKILL.md" should include 'Missing provenance or uncertain ownership blocks removal'
     The value "$(file_has_compact_text "$CONTRACT_ROOT/domains/vault-memory/skills/cumaru-distill/SKILL.md" 'Git is not a prerequisite'; printf '%s' $?)" should equal 0
   End

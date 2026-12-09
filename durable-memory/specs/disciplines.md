@@ -69,6 +69,8 @@ adapter instructions and SessionStart hook
    `model pull` downloads and `model release` deactivation without deleting cached files; and the mutation distinctions of install, update,
    uninstall, and upgrade. It points to `cumaru help <command>` for flags
    instead of duplicating command documentation, and grants no new authority.
+   Its absence, or the absence of any discipline the installed `domain.md`
+   table declares, is a doctor error ([doctor](doctor.md) invariant 6).
 10. Discipline guidance is bounded by task ownership and observed evidence.
    Existing authorization covers routine in-scope judgments; unresolved scope
    or ownership, destructive cleanup, and genuinely new authority still stop
@@ -98,9 +100,10 @@ adapter instructions and SessionStart hook
 
 1. Install discovers the selected domain's discipline files, requires the
    discipline index, and validates every selected strictness value before
-   writes. Update does not repeat that source check before publication; its
-   doctor postcheck reports invalid installed strictness afterward
-   ([issue 174](../issues/issue_174.md)).
+   writes (`install::validate_disciplines`). Update validates the strictness of
+   every planned discipline refresh other than the index in its plan, before
+   preview or publication, and exits 1 with no byte changed on a missing or
+   out-of-range value (`commands/update.rs`, issue 174).
 2. Validate the explicit adapter target and its native instruction/hook structures.
 3. Universal discipline mirror integrity across shipped domains is enforced
    in CI by `scripts/sync-domain-kernel.sh --check`

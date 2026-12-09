@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use clap::Args;
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::config::{CONFIG_FILE, CUMARU_DIR};
+use crate::config::{CONFIG_FILE, cumaru_dir};
 use crate::distribution;
 use crate::markdown::strip_frontmatter;
 use crate::paths::is_symlink;
@@ -32,7 +32,7 @@ pub struct BootstrapArgs {}
 
 /// Runs `cumaru bootstrap`, printing the complete document only after every read succeeded.
 pub fn run(_args: BootstrapArgs) -> ExitCode {
-    match execute(Path::new(CUMARU_DIR)) {
+    match execute(Path::new(cumaru_dir())) {
         Ok(document) => {
             let _ = io::stdout().lock().write_all(document.as_bytes());
             ExitCode::SUCCESS
@@ -105,11 +105,7 @@ fn domain_from_config(text: &str) -> Result<String, String> {
         ));
     }
 
-    Ok(if domain == "base" {
-        BASE_DOMAIN.into()
-    } else {
-        domain.clone()
-    })
+    Ok(crate::distribution::source_dir(domain).to_string())
 }
 
 /// Decodes a source document as UTF-8 text.
@@ -139,7 +135,6 @@ fn render(domain: &str, base: &str, extension: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     /// Renders base then domain bodies, the absence note, and the base-only form.
     #[test]
@@ -191,10 +186,7 @@ mod tests {
     /// Fails before any network access when the project config is missing or a symlink, writing nothing.
     #[test]
     fn requires_a_regular_project_config() {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let base =
             std::env::temp_dir().join(format!("cumaru-bootstrap-{}-{nonce}", std::process::id()));
         let cumaru = base.join(".cumaru");

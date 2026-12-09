@@ -182,6 +182,13 @@ pub(crate) fn merge(source: &str, local: &str) -> Result<String, String> {
                 return Err("canonical frontmatter was never closed".into());
             }
             offset += output.split_inclusive('\n').next().unwrap().len();
+
+            // Reuses the canonical blank line after frontmatter instead of adding a second one.
+            if output[offset..].starts_with('\n') {
+                output.insert_str(offset + 1, &orphans);
+                parse(&output)?;
+                return Ok(output);
+            }
         }
         output.insert_str(offset, &format!("\n{orphans}"));
     }
@@ -414,6 +421,18 @@ mod tests {
         assert_eq!(
             extract(&output, &parse(&output).unwrap(), "notes").unwrap(),
             content
+        );
+    }
+
+    /// Places orphan tags after the canonical frontmatter blank line without doubling it.
+    #[test]
+    fn orphan_after_frontmatter_keeps_single_blank_line() {
+        let source = "---\nsummary: S\n---\n\n# Canonical\n";
+        let local = "---\nsummary: S\n---\n\n# Local\n<!-- cumaru:extra -->\nkept\n<!-- /cumaru:extra -->\n";
+        let merged = merge(source, local).unwrap();
+        assert_eq!(
+            merged,
+            "---\nsummary: S\n---\n\n<!-- cumaru:extra -->\nkept\n<!-- /cumaru:extra -->\n\n# Canonical\n"
         );
     }
 }

@@ -156,3 +156,14 @@ pub(crate) fn resolve_target(root: &Path, target: &str) -> Result<PathBuf, Strin
     }
     Err(format!("target not found: {}", shell_quote(target)))
 }
+
+/// Returns a process-unique suffix for temporary names: wall-clock nanoseconds plus a process-wide counter, so two
+/// callers in the same clock tick (parallel unit tests on a microsecond clock) never collide (issue 185).
+pub(crate) fn nonce() -> String {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{nanos}-{count}")
+}

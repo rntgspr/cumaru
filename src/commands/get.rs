@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use clap::Args;
 
-use crate::config::CUMARU_DIR;
+use crate::config::cumaru_dir;
 use crate::paths::{is_symlink, resolve_target, validate_target_syntax};
 use crate::text::shell_quote;
 
@@ -65,7 +65,7 @@ pub fn run(args: GetArgs) -> ExitCode {
 
 /// Resolves all selectors, then builds the complete output within budget.
 fn execute(selectors: &[String]) -> Result<String, Failure> {
-    let cumaru = Path::new(CUMARU_DIR);
+    let cumaru = Path::new(cumaru_dir());
     if is_symlink(cumaru) || !cumaru.is_dir() {
         return Err(io_failure(".cumaru/ not found or is a symlink".into()));
     }

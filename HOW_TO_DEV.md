@@ -141,8 +141,14 @@ It checks that the tag matches `Cargo.toml`, tests/builds all four targets,
 smokes each executable, and publishes the complete asset set plus `SHA256SUMS`
 only after every target succeeds. Linux binaries must have no ELF interpreter.
 The workflow can also rebuild an existing tag through `workflow_dispatch`.
-The Linux ARM64 asset requires FP16 CPU instructions because the locked Candle
-GEMM dependency contains FP16 assembly. Its build enables `+fp16` explicitly.
+Linux ARM64 ships two assets. `cumaru-aarch64-unknown-linux-musl` is the
+ARMv8.0 baseline, built without `+fp16`; the locked GEMM FP16 kernels sit behind
+runtime CPU detection. `cumaru-aarch64-unknown-linux-musl-fp16` is built with
+`+fp16` for CPUs that report `fphp` and `asimdhp`. The release job runs
+[`scripts/check-arm64-baseline.sh`](scripts/check-arm64-baseline.sh) on the
+baseline: it executes under qemu emulating a Cortex-A53 without FP16, after
+proving that emulation traps an FP16 instruction. That is a simulation, not
+real-hardware evidence. Releases up to 0.15.6 shipped only the FP16 build.
 
 Supported installer targets are macOS ARM64/x86_64 and Linux ARM64/x86_64 musl.
 Routine native CI runs on Ubuntu 24.04. Actual build/runtime evidence for each

@@ -41,7 +41,9 @@ an explicit stateless adapter target; it does not persist an `agent` config fiel
    no mutable project-wide tracker registry.
 4. Concept promotion requires an existing tracker ticket and reconciled brief.
    Accepted design requirements move into the brief's criteria; the concept
-   retains evidence, alternatives, and selection rationale.
+   retains evidence, alternatives, and selection rationale. A user direction
+   approval before promotion is a dated concept decision; status stays
+   `considering` and no requirement moves into specs or a brief.
 5. Internal maintenance uses `plans/maintenance-<slug>/` without `key:` or a
    fabricated tracker item. Its acceptance contract lives in the plan. This
    route does not bypass the selected-concept promotion contract.
@@ -65,6 +67,13 @@ an explicit stateless adapter target; it does not persist an `agent` config fiel
     artifacts, then follows only their canonical acceptance source, declared
     evidence, assets, auxiliary inputs, scoped specs, and relevant dependencies.
     Empty spec scope remains valid for asset-only maintenance.
+13. Audit plans may add a reverse-traceability table from recurring asset
+    patterns to current owners, with source revision, examples, and a
+    counterexample; a sample never counts as confirmed coverage.
+14. Handoff verification names its level. Source/deterministic checks,
+    rendered inspection, interaction checks, and independent review each
+    establish a different fact; a lower level never substitutes for a higher.
+    Rendering tooling, visual rules, and packaging stay with the adopter.
 
 ## Inputs and ownership
 
@@ -140,8 +149,8 @@ Git writes require authorization; the absorption commit names every work key.
 |---|---|
 | `tests/spec/contracts/design_artifacts_spec.sh` | Concrete domain-owned recipe dependencies and template/config metadata agreement. |
 | `tests/spec/contracts/command_skill_launchers_spec.sh` | Namesake skills and argument forwarding. |
-| `tests/spec/integration/schema_spec.sh` | Native source-domain configuration acceptance. |
-| `tests/spec/contracts/domain_kernel_sync_spec.sh` | Universal mirror integrity and domain-owned exceptions. |
+| `src/config.rs` unit tests | Every shipped `domains/*/config.yaml`, including design-as-code, validates against the embedded schema. |
+| `tests/native/catalogs_spec.sh` | Universal mirror integrity and domain-owned exceptions. |
 | Isolated installation, tree, and doctor smoke | Shipped artifacts and installed-tree structural validity. |
 | Independent semantic scenario evaluation | Tracker-backed promotion, incomplete/corrected evidence, asset maintenance, source refresh, and cleanup gates. |
 
@@ -154,7 +163,7 @@ by issues 046–048.
 ## Verification
 
 ```bash
-shellspec tests/spec/contracts/design_artifacts_spec.sh tests/spec/contracts/command_skill_launchers_spec.sh tests/spec/integration/schema_spec.sh
+shellspec tests/spec/contracts/design_artifacts_spec.sh tests/spec/contracts/command_skill_launchers_spec.sh
 bash scripts/sync-domain-kernel.sh --check
 bash tests/run.sh
 ```

@@ -34,9 +34,25 @@ cumaru install [agent <none|claude|codex|opencode>] [--domain <name>]
 There is no `--with` and no local or `--from` source. Opt-in skills are added
 after adoption with `cumaru update skills <agent> --with <skill> --apply`.
 
-The install location is always `.cumaru/` at the project root. Instructions,
+The install location is `.cumaru/` at the project root. Instructions,
 skills, and supported commands use the paths in
 [`agent-adapters.md`](agent-adapters.md).
+
+### Renaming the tree
+
+Set the `CUMARU_ROOT` environment variable to rename the tree, for example
+`CUMARU_ROOT=.knowledge cumaru install`. Every command must then run with the
+same value; the variable is the only selector (no `.env` lookup and no config
+key). The value is one directory name of ASCII letters, digits, `.`, `_`, or
+`-`; anything else, including `/` or `..`, makes every command exit 2 before
+reading or writing. An empty value means `.cumaru/`.
+
+When the variable is set, install and update write it into generated hook
+commands (`CUMARU_ROOT=<name> cumaru hooks session`) and point adapter
+instructions at the renamed tree, because hooks run without your shell
+environment. Shipped domain texts, skills, and most diagnostics still say
+`.cumaru/`: read that as the resolved tree. Global model files stay in
+`~/.cumaru/`.
 
 ## What it does
 

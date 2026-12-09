@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::config::{CONFIG_FILE, CUMARU_DIR};
+use crate::config::{CONFIG_FILE, cumaru_dir};
 use crate::paths::is_symlink;
 use crate::release::VERSION;
 use crate::text::has_control;
@@ -31,7 +31,7 @@ struct Installed {
 pub fn run() -> ExitCode {
     println!("version:  {VERSION}");
 
-    match installed(Path::new(CUMARU_DIR)) {
+    match installed(Path::new(cumaru_dir())) {
         Ok(None) => {
             println!("{SPONSOR}");
             ExitCode::SUCCESS
@@ -40,11 +40,10 @@ pub fn run() -> ExitCode {
             println!("domain:   {domain}");
             println!("config:   {version}");
             let result: Result<(), String> = (|| {
-                let source =
-                    distribution::domain_source(if domain == "base" { "__base" } else { &domain })?;
+                let source = distribution::domain_source(distribution::source_dir(&domain))?;
                 let remote = source.read(CONFIG_FILE)?;
                 let remote = std::str::from_utf8(&remote).map_err(|error| error.to_string())?;
-                let local = fs::read_to_string(Path::new(CUMARU_DIR).join(CONFIG_FILE))
+                let local = fs::read_to_string(Path::new(cumaru_dir()).join(CONFIG_FILE))
                     .map_err(|error| error.to_string())?;
                 if identity(&local)?
                     != (Installed {
@@ -158,7 +157,6 @@ fn identity(text: &str) -> Result<Installed, String> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     /// Distinguishes version boundaries, formatting, missing defaults, and preserved local choices against main config.
     #[test]
@@ -217,10 +215,7 @@ mod tests {
 
     /// Creates a unique disposable project directory for one test.
     fn project(label: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let base = std::env::temp_dir().join(format!(
             "cumaru-version-{label}-{}-{nonce}",
             std::process::id()
@@ -235,7 +230,7 @@ mod tests {
     fn absent_adopter_reports_cli_only() {
         let base = project("absent");
 
-        assert_eq!(installed(&base.join(CUMARU_DIR)), Ok(None));
+        assert_eq!(installed(&base.join(cumaru_dir())), Ok(None));
         assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
 
         fs::remove_dir_all(base).unwrap();
@@ -245,7 +240,7 @@ mod tests {
     #[test]
     fn reports_installed_identity() {
         let base = project("valid");
-        let cumaru = base.join(CUMARU_DIR);
+        let cumaru = base.join(cumaru_dir());
         fs::create_dir_all(&cumaru).unwrap();
         let text = include_str!("../../domains/__base/config.yaml");
         fs::write(cumaru.join(CONFIG_FILE), text).unwrap();
@@ -296,7 +291,7 @@ mod tests {
     #[test]
     fn rejects_unsafe_adopter_layout() {
         let base = project("unsafe");
-        let cumaru = base.join(CUMARU_DIR);
+        let cumaru = base.join(cumaru_dir());
         fs::create_dir_all(&cumaru).unwrap();
 
         let missing = installed(&cumaru).unwrap_err();
@@ -318,8 +313,8 @@ mod tests {
         fs::write(elsewhere.join(CONFIG_FILE), "version: 9\ndomain: focus\n").unwrap();
         let root = base.join("linked");
         fs::create_dir(&root).unwrap();
-        std::os::unix::fs::symlink(&elsewhere, root.join(CUMARU_DIR)).unwrap();
-        let linked_root = installed(&root.join(CUMARU_DIR)).unwrap_err();
+        std::os::unix::fs::symlink(&elsewhere, root.join(cumaru_dir())).unwrap();
+        let linked_root = installed(&root.join(cumaru_dir())).unwrap_err();
         assert!(linked_root.contains("regular directory"), "{linked_root}");
 
         fs::write(root.join("file"), "").unwrap();

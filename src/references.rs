@@ -105,6 +105,10 @@ pub(crate) fn resolve(root: &Path, raw: &str) -> Option<(Status, String)> {
         || target.starts_with('/')
         || target.trim_start_matches("./").starts_with(".cumaru/")
         || target == ".cumaru"
+        || target
+            .trim_start_matches("./")
+            .starts_with(&crate::config::dir_prefix())
+        || target == crate::config::cumaru_dir()
         || crate::text::has_control(target)
     {
         return verdict(Status::Invalid);
@@ -118,7 +122,10 @@ pub(crate) fn resolve(root: &Path, raw: &str) -> Option<(Status, String)> {
             _ => return verdict(Status::Invalid),
         }
     }
-    if relative.as_os_str().is_empty() || relative.starts_with(".cumaru") {
+    if relative.as_os_str().is_empty()
+        || relative.starts_with(".cumaru")
+        || relative.starts_with(crate::config::cumaru_dir())
+    {
         return verdict(Status::Invalid);
     }
     let candidate = project.join(relative);

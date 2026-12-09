@@ -377,6 +377,19 @@ child of `.cumaru/` counts as a pillar root. This is the one deletion in this
 document that must bypass `cumaru fs`.
 **Verify** — `test ! -e .cumaru/migrations`.
 
+**Retired archive skill** — the `cumaru-archive` skill and its `/cumaru:archive`
+launcher are no longer shipped, and neither `cumaru update` nor `cumaru doctor`
+reports or removes them. If any adapter still holds them, delete them with the
+user's confirmation:
+
+```bash
+find .claude/skills .agents/skills -maxdepth 1 -name cumaru-archive -type d 2>/dev/null
+find .claude/commands .agents/commands .opencode/commands -path '*/cumaru/archive.md' 2>/dev/null
+```
+
+**Verify** — both commands print nothing. A leftover `.cumaru/archive/`
+directory is still reported by `cumaru update`.
+
 ## 11. Establish the pre-refresh recovery checkpoint
 
 **Applies when** — the conversion is complete and the read-only v9 preview from

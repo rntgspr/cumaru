@@ -45,6 +45,16 @@ canonical in [context](../../docs/context.md) and [model](../../docs/model.md).
    is silent; a malformed glob is a configuration error. Overlapping entries index
    each file once. `framework` and `adopter` entries stay literal
    ([`docs/context.md`](../../docs/context.md#scopes)).
+8. `cumaru context` is an agent command: by default stderr stays empty and
+   stdout carries only result rows; captured failures, including an invalid
+   `config.yaml` (no config-free fallback, no rows), show only in the exit
+   status (issue 167). `--cli` is the human mode that prints them on stderr,
+   plus the visible `.cumaru/` Markdown no `meta.context` list covers
+   (issue 168). Exit codes are identical in both modes. Agent-facing
+   instructions never pass `--cli`. Internal warms from update and doctor keep
+   their stderr output.
+9. `--reset` removes the selected scope cache, or the whole context cache
+   without `--scope`, before the no-encoder early return (issue 169).
 
 ## Implementation map
 

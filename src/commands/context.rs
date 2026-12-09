@@ -18,6 +18,19 @@ use crate::{
 /// Ranked rows printed by default; `--full` prints all.
 const LIMIT: usize = 16;
 
+/// Whether stderr notices and diagnostics print. `cumaru context` is an agent command and is silent unless
+/// `--cli` is given (issue 167); internal warms from update and doctor keep their human output.
+static VERBOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Prints one stderr line only when context output is verbose.
+macro_rules! say {
+    ($($arg:tt)*) => {
+        if VERBOSE.load(std::sync::atomic::Ordering::Relaxed) {
+            eprintln!($($arg)*);
+        }
+    };
+}
+
 /// Per-file byte budget; framework/adopter files over it are diagnosed, source files skipped.
 const BUDGET: u64 = 1024 * 1024;
 
@@ -64,10 +77,15 @@ pub struct ContextArgs {
     /// Restrict ranking, --warm, and --reset to one scope (all scopes by default).
     #[arg(long, value_enum)]
     scope: Option<Scope>,
+
+    /// Human mode: print captured errors and notices on stderr. Agents must not pass it.
+    #[arg(long)]
+    cli: bool,
 }
 
 /// Rank configured scopes without installing models; an enabled encoder reuses and refreshes `.cumaru/.cache/context/<scope>/` vectors.
 pub fn run(args: ContextArgs) -> ExitCode {
+    VERBOSE.store(args.cli, std::sync::atomic::Ordering::Relaxed);
     let query = args.query.as_deref();
     if query.is_none() && !args.warm && !args.reset {
         eprintln!("cumaru context: a QUERY is required unless --warm or --reset is given");
@@ -76,7 +94,7 @@ pub fn run(args: ContextArgs) -> ExitCode {
 
     match execute(
         query,
-        Path::new(crate::config::CUMARU_DIR),
+        Path::new(crate::config::cumaru_dir()),
         &models::cache_root(),
         args.reset,
         (!args.full).then_some(LIMIT),
@@ -85,7 +103,7 @@ pub fn run(args: ContextArgs) -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("cumaru context: {error}");
+            say!("cumaru context: {error}");
             ExitCode::FAILURE
         }
     }
@@ -145,8 +163,29 @@ fn execute(
     // Listed paths are checked even when there is nothing to cache, so a warm still reports them.
     let mut diagnostics = Vec::new();
     let hosts = inventory(&root, plan.as_ref(), scope, &mut diagnostics)?;
+
+    // Human mode names visible Markdown that no meta.context list covers (issue 168).
+    if VERBOSE.load(std::sync::atomic::Ordering::Relaxed)
+        && scope != Some(Scope::Source)
+        && let Some(plan) = &plan
+    {
+        let outside = uncovered(&root, plan)?;
+        if !outside.is_empty() {
+            say!(
+                "cumaru context: {} visible .cumaru/ Markdown file(s) are outside meta.context.framework and meta.context.adopter and are not ranked:",
+                outside.len()
+            );
+            for path in outside {
+                say!("cumaru context:   {path}");
+            }
+        }
+    }
+    // Reset honors the requested scope even without an encoder (issue 169).
+    if reset {
+        crate::vectors::Cache::reset(&root, scope.map(Scope::name))?;
+    }
     if query.is_none() && encoder.is_none() {
-        eprintln!(
+        say!(
             "cumaru context: no enabled encoder; nothing to cache (enable one with cumaru model pull)"
         );
         return Ok(emit(diagnostics));
@@ -167,7 +206,7 @@ fn execute(
         ],
         0.046831893207445977,
     )?;
-    eprintln!(
+    say!(
         "cumaru context: backend={} (experimental relevance scale)",
         if encoder.is_some() {
             "bge-micro-v2"
@@ -175,10 +214,6 @@ fn execute(
             "lightweight"
         }
     );
-
-    if reset {
-        crate::vectors::Cache::reset(&root, scope.map(Scope::name))?;
-    }
 
     let mut records = Vec::new();
     for current in Scope::ALL {
@@ -262,7 +297,7 @@ fn execute(
         // A cache write failure only costs speed on the next run, so it warns instead of failing.
         let total = cache.as_ref().map_or(0, crate::vectors::Cache::len);
         if let Some(Err(error)) = cache.map(crate::vectors::Cache::save) {
-            eprintln!("cumaru context: vector cache not saved: {error}");
+            say!("cumaru context: vector cache not saved: {error}");
         }
         progress.finish(total, query.is_none());
     }
@@ -295,7 +330,7 @@ fn emit(mut diagnostics: Vec<String>) -> bool {
     diagnostics.dedup();
 
     for diagnostic in &diagnostics {
-        eprintln!("cumaru context: {diagnostic}");
+        say!("cumaru context: {diagnostic}");
     }
 
     diagnostics.is_empty()
@@ -386,6 +421,37 @@ fn covers(entry: &str, rel: &str) -> bool {
         || rel
             .strip_prefix(entry)
             .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Lists visible `.cumaru/` Markdown files that no framework or adopter entry covers, in path order.
+fn uncovered(root: &Path, plan: &Plan) -> Result<Vec<String>, String> {
+    let mut outside = Vec::new();
+    Walk { root, deep: true }.run(
+        &[root.to_path_buf()],
+        |path| crate::paths::file_name(path).ends_with(".md"),
+        |found| {
+            if found.is_dir {
+                return Ok(());
+            }
+            let rel = found
+                .path
+                .strip_prefix(root)
+                .map_err(|e| e.to_string())?
+                .to_string_lossy()
+                .into_owned();
+            if !plan
+                .framework
+                .iter()
+                .chain(&plan.adopter)
+                .any(|entry| covers(entry, &rel))
+            {
+                outside.push(rel);
+            }
+            Ok(())
+        },
+    )?;
+    outside.sort();
+    Ok(outside)
 }
 
 /// Collects `(scope, selector path, file)` hosts for the selected scopes, recording traversal defects and skipping absent listed paths.
@@ -627,7 +693,7 @@ impl Progress {
             return;
         }
         if self.started.is_none() {
-            eprintln!(
+            say!(
                 "cumaru context: building vector cache in {}",
                 self.directory
             );
@@ -642,10 +708,12 @@ impl Progress {
             self.total,
             width = self.total.to_string().len()
         );
-        if self.terminal {
-            eprint!("\r\x1b[2K{line}");
-        } else {
-            eprintln!("{line}");
+        if VERBOSE.load(std::sync::atomic::Ordering::Relaxed) {
+            if self.terminal {
+                eprint!("\r\x1b[2K{line}");
+            } else {
+                eprintln!("{line}");
+            }
         }
     }
 
@@ -654,9 +722,9 @@ impl Progress {
         match self.started {
             Some(started) => {
                 if self.terminal {
-                    eprintln!();
+                    say!();
                 }
-                eprintln!(
+                say!(
                     "cumaru context: {}: cached {total} chunks ({} new from {} files) in {:.1}s",
                     self.directory,
                     self.chunks,
@@ -665,7 +733,7 @@ impl Progress {
                 );
             }
             None if explicit => {
-                eprintln!(
+                say!(
                     "cumaru context: vector cache {} is up to date ({total} chunks)",
                     self.directory
                 )
@@ -686,10 +754,7 @@ mod tests {
             .join(format!(
                 "cumaru-context-{label}-{}-{}",
                 std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
+                crate::paths::nonce()
             ));
         fs::create_dir_all(root.join("project")).unwrap();
 

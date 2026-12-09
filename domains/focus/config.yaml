@@ -17,15 +17,15 @@ root:
   directives:
     framework: true
     tags: [directives]
-    "*.md": {frontmatter: {status: {}, priority: {}, parent: {optional: true}}}
+    "*.md": {frontmatter: {status: {values: [active, proposed, paused]}, priority: {}, parent: {optional: true}}}
   threads:
     framework: true
-    "*.md": {frontmatter: {group: {optional: true}}}
+    "*.md": {frontmatter: {group: {optional: true, values: [today, follow, hold, main]}}}
     "archive-*":
       "*.md": {frontmatter: {group: {optional: true}}}
   outcomes:
     framework: true
   sources:
     framework: true
-    "*.md": {frontmatter: {status: {}}}
+    "*.md": {frontmatter: {status: {values: [active, paused]}}}
 meta: {targets: {values: [platform, meta]}, context: {framework: [domain.md, index.md, disciplines, roles, templates], adopter: [directives, threads, outcomes, sources], source: []}, doctor: {after: {warm: false}}}

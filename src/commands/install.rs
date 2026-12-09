@@ -33,11 +33,7 @@ struct Write {
 
 /// Validates domain/adapter arguments before repository access or project mutation.
 fn arguments(args: &InstallArgs) -> Result<(String, Adapter), String> {
-    let domain = if args.domain == "base" {
-        "__base"
-    } else {
-        &args.domain
-    };
+    let domain = crate::distribution::source_dir(&args.domain);
     if domain != "__base"
         && (!domain.starts_with(|c: char| c.is_ascii_lowercase())
             || !domain
@@ -80,8 +76,9 @@ pub fn run(args: InstallArgs) -> ExitCode {
         println!("Fetching domain '{domain}' from main HEAD...");
         let source = distribution::domain_source(&domain)?;
         let config_bytes = source.read(config::CONFIG_FILE)?;
-        let doc = config::parse(std::str::from_utf8(&config_bytes).map_err(|e| e.to_string())?)?;
-        let expected = if domain == "__base" { "base" } else { &domain };
+        let doc =
+            config::parse_remote(std::str::from_utf8(&config_bytes).map_err(|e| e.to_string())?)?;
+        let expected = distribution::config_name(&domain);
         if doc["version"].as_i64() != Some(9) || doc["domain"].as_str() != Some(expected) {
             return Err("main config must declare v9 and the selected domain".into());
         }
@@ -103,7 +100,7 @@ pub fn run(args: InstallArgs) -> ExitCode {
         let mut writes = Vec::new();
         for (path, bytes) in &domain_files {
             writes.push(Write {
-                path: format!(".cumaru/{path}"),
+                path: format!("{}{path}", config::dir_prefix()),
                 content: bytes.clone(),
                 original: None,
                 executable: source.files[path] == "100755",
@@ -147,7 +144,9 @@ pub fn run(args: InstallArgs) -> ExitCode {
                 .map_err(|e| e.to_string())?;
             writes.push(Write {
                 path: path.into(),
-                content: adapter::markdown(adapter, text, &domain_files)?.into_bytes(),
+                content: adapter::markdown(adapter, text, &domain_files)
+                    .map_err(|e| format!("{path}: {e}"))?
+                    .into_bytes(),
                 original,
                 executable: false,
             });
@@ -161,7 +160,9 @@ pub fn run(args: InstallArgs) -> ExitCode {
                 .map_err(|e| e.to_string())?;
             writes.push(Write {
                 path: path.into(),
-                content: adapter::opencode(text)?.into_bytes(),
+                content: adapter::opencode(text)
+                    .map_err(|e| format!("{path}: {e}"))?
+                    .into_bytes(),
                 original,
                 executable: false,
             });
@@ -175,7 +176,9 @@ pub fn run(args: InstallArgs) -> ExitCode {
                 .map_err(|e| e.to_string())?;
             writes.push(Write {
                 path: path.into(),
-                content: adapter::hooks(text, adapter == Adapter::Codex)?.into_bytes(),
+                content: adapter::hooks(text, adapter == Adapter::Codex)
+                    .map_err(|e| format!("{path}: {e}"))?
+                    .into_bytes(),
                 original,
                 executable: false,
             });
@@ -183,8 +186,11 @@ pub fn run(args: InstallArgs) -> ExitCode {
         preflight(&project, &writes)?;
         apply(&project, &writes)?;
         println!(
-            "Installed domain '{domain}' from main ({}) into .cumaru/.\n\nNext steps:\n  1. Read .cumaru/domain.md.\n  2. Review .cumaru/config.yaml and its target values.\n  3. Run cumaru doctor.\n\nAdapter selection is stateless. Optional skills belong to update.",
-            source.revision
+            "{}",
+            config::relocate(&format!(
+                "Installed domain '{domain}' from main ({}) into .cumaru/.\n\nNext steps:\n  1. Read .cumaru/domain.md.\n  2. Review .cumaru/config.yaml and its target values.\n  3. Run cumaru doctor.\n\nAdapter selection is stateless. Optional skills belong to update.",
+                source.revision
+            ))
         );
         Ok(())
     })();
@@ -199,7 +205,7 @@ pub fn run(args: InstallArgs) -> ExitCode {
 
 /// Refuses existing installations, including files and broken symlinks, before network or writes.
 fn refuse_existing(project: &Path) -> Result<(), String> {
-    let path = project.join(config::CUMARU_DIR);
+    let path = project.join(config::cumaru_dir());
     match fs::symlink_metadata(path) {
         Ok(_) => Err(".cumaru/ already exists; use update for refresh".into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -306,7 +312,7 @@ fn preflight(project: &Path, writes: &[Write]) -> Result<(), String> {
 /// Publishes a validated initial install in order; reports partial I/O failures without claiming rollback.
 fn apply(project: &Path, writes: &[Write]) -> Result<(), String> {
     refuse_existing(project)?;
-    fs::create_dir(project.join(config::CUMARU_DIR)).map_err(|e| e.to_string())?;
+    fs::create_dir(project.join(config::cumaru_dir())).map_err(|e| e.to_string())?;
     for (index, write) in writes.iter().enumerate() {
         let path = safe_destination(project, &write.path)?;
         if existing(project, &write.path)? != write.original {
@@ -410,10 +416,7 @@ mod tests {
     /// Refuses existing installations and unsafe destinations before creating any planned file.
     #[test]
     fn protects_project_preflight() {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let project =
             std::env::temp_dir().join(format!("cumaru-install-{}-{nonce}", std::process::id()));
         fs::create_dir(&project).unwrap();

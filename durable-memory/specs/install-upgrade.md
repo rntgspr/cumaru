@@ -29,8 +29,19 @@ cumaru upgrade --check
 cumaru version
 /usr/local/bin/cumaru
 ~/.config/cumaru.json
-curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh | bash
+(
+  installer="$(mktemp)" || exit
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh -o "$installer" &&
+    bash "$installer"
+) && cumaru --version && cumaru help
 ```
+
+The documented block downloads before running, so a failed download exits
+nonzero without executing anything, even without `pipefail`. Its status is the
+install result: when download or installation fails, the `cumaru --version` and
+`cumaru help` checks are skipped, so an older `cumaru` on `PATH` cannot turn a
+failure into success. The temporary installer is removed on every path.
 
 The branding URL `https://pixelpunk.works/cumaru/install.sh` only delegates to
 the canonical GitHub URL above. A legacy Bash `cumaru upgrade` reaches the same
@@ -46,7 +57,11 @@ native installer.
    from `.cumaru/`. Optional skills are added later through `update`.
 3. The global installation is binary-only: `src/install.sh` downloads the
    release asset `cumaru-<target>` for macOS ARM64/x86_64 or Linux
-   ARM64/x86_64 musl, verifies that `--version` reports the selected version,
+   ARM64/x86_64 musl, verifies it against its single valid entry in the
+   release `SHA256SUMS` (`sha256sum` or `shasum -a 256`) before any execution,
+   failing closed on missing, malformed, duplicate, or mismatched data without
+   touching the installed executable or config, verifies that `--version`
+   reports the selected version,
    and publishes `/usr/local/bin/cumaru` with mode 755, using `sudo` only when
    the destination is not writable. No domain, skill, or source snapshot is
    installed globally.

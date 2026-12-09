@@ -54,6 +54,16 @@ For asset-only maintenance, use `scope: []` and task `concerns: []`, link the
 affected asset records in task context, and propose an asset delta with an
 explicit no-spec-change rationale. Do not invent a spec owner.
 
+## Reverse traceability (optional)
+
+Audits may also trace recurring patterns in existing assets back to owners.
+Record each pattern once; a sample is not confirmed coverage, so keep the task
+open until the full inventory is checked.
+
+| Pattern | Source revision | Independent examples | Counterexample | Current owner | Proposed durable change |
+|---|---|---|---|---|---|
+| <recurring choice> | <revision> | <two or more links> | <link or none found> | <spec/asset/discipline or none> | <delta or no-change rationale> |
+
 ## Plan / DAG
 
 | Task | Title | Status | Depends on |

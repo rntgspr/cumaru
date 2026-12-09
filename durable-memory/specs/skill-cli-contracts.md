@@ -52,7 +52,11 @@ The universal `cumaru-search` recipe owns read-only knowledge discovery when
 the owning file is unknown. `cumaru-first` routes that need to the installed
 skill; the [canonical recipe](../../domains/__base/skills/cumaru-search/SKILL.md)
 defines tool selection and content verification without duplicating the policy
-in the discipline. A Markdown `context` row passes to `get` unchanged; a `./`
+in the discipline. Every route, exact identifiers and literal phrases included,
+starts at a Cumaru surface (`context`, `tree`, or `map`) so that summaries and
+declared relations stay in view; raw `rg` over `.cumaru/` is the second
+option after a Cumaru surface, and the agent then expands the declared relations of each
+selected host. A Markdown `context` row passes to `get` unchanged; a `./`
 source row is read project-relative with normal tools, since `get` reads only
 `.cumaru/` Markdown. Every domain receives the skill and its Generic/OpenCode
 launcher through universal synchronization. The inventory below is the earlier

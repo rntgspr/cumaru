@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use clap::Args;
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::config::CUMARU_DIR;
+use crate::config::cumaru_dir;
 use crate::markdown::{markdown_escape, read_frontmatter, validate_summary};
 use crate::paths::{
     canonical_inside, file_name, has_symlink_component, is_symlink, normalize_target,
@@ -80,7 +80,7 @@ fn execute(args: &TreeArgs) -> Result<bool, String> {
         validate_target_syntax(target)?;
     }
 
-    let cumaru = Path::new(CUMARU_DIR);
+    let cumaru = Path::new(cumaru_dir());
     if is_symlink(cumaru) {
         return Err(".cumaru/ must not be a symlink".into());
     }

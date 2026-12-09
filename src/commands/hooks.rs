@@ -13,7 +13,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use clap::{Args, Subcommand};
 
-use crate::config::CUMARU_DIR;
+use crate::config::cumaru_dir;
 use crate::markdown::{frontmatter, validate_strictness, validate_summary};
 use crate::paths::is_symlink;
 use crate::text::has_control;
@@ -71,11 +71,11 @@ pub fn run(args: HooksArgs) -> ExitCode {
             }
             return ExitCode::SUCCESS;
         }
-        Hook::Disciplines => ("disciplines", digest(Path::new(CUMARU_DIR))),
-        Hook::Prompt => ("prompt", prompt(Path::new(CUMARU_DIR))),
+        Hook::Disciplines => ("disciplines", digest(Path::new(cumaru_dir()))),
+        Hook::Prompt => ("prompt", prompt(Path::new(cumaru_dir()))),
         Hook::Session => (
             "session",
-            session(Path::new(CUMARU_DIR)).and_then(|body| body.map(with_tree).transpose()),
+            session(Path::new(cumaru_dir())).and_then(|body| body.map(with_tree).transpose()),
         ),
     };
 
@@ -169,7 +169,8 @@ fn session(cumaru: &Path) -> Result<Option<String>, String> {
     let mut output = String::new();
     for (file, text) in &files {
         output.push_str(&format!(
-            "\n## Discipline: .cumaru/disciplines/{file}\n\n{text}"
+            "\n## Discipline: {}disciplines/{file}\n\n{text}",
+            crate::config::dir_prefix()
         ));
     }
     if output.len() > SESSION_BUDGET {
@@ -300,9 +301,10 @@ fn pretool(input: &str) -> Option<String> {
         }
 
         for word in &words[1..] {
+            let prefix = crate::config::dir_prefix();
             let rel = word
-                .strip_prefix(".cumaru/")
-                .or_else(|| word.split_once("/.cumaru/").map(|(_, rel)| rel));
+                .strip_prefix(prefix.as_str())
+                .or_else(|| word.split_once(&format!("/{prefix}")).map(|(_, rel)| rel));
             if let Some(rel) = rel.filter(|rel| rel.ends_with(".md") && !has_control(rel)) {
                 targets.push(rel.to_string());
             }
@@ -349,7 +351,7 @@ fn parse(file: &str, text: &str) -> Result<Discipline, String> {
             .parse()
             .unwrap_or_default(),
         summary: yaml["summary"].as_str().unwrap_or_default().into(),
-        path: format!(".cumaru/disciplines/{file}"),
+        path: format!("{}disciplines/{file}", crate::config::dir_prefix()),
     })
 }
 
@@ -357,14 +359,10 @@ fn parse(file: &str, text: &str) -> Result<Discipline, String> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     /// Creates a disposable `.cumaru/disciplines` tree for one test.
     fn project(label: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let base = std::env::temp_dir().join(format!(
             "cumaru-hooks-{label}-{}-{nonce}",
             std::process::id()

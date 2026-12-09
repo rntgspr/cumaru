@@ -77,9 +77,10 @@ note that installed vaults must add `<!-- cumaru:authority -->` to `domain.md`
 after `cumaru update config`. The pre-existing missing `relations` tag was fixed
 (spec `domains.md` Invariant 19).
 
-## Deferred native checks
+## Native checks
 
-Tracked by [issue 177](../issues/issue_177.md):
+Implemented by issue 177 as configured graph rules ([doctor](../specs/doctor.md)
+invariant 3):
 
 - Alias collision: two nodes claim the same alias.
 - Open conflicts: `disputed` without resolution; `superseded` without

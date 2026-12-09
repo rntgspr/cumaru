@@ -38,8 +38,11 @@ selected=(
   tests/native
   tests/spec/contracts/auxiliary_skills_spec.sh
   tests/spec/contracts/command_skill_launchers_spec.sh
+  tests/spec/contracts/design_artifacts_spec.sh
+  tests/spec/contracts/documented_contracts_spec.sh
   tests/spec/contracts/summarize_artifacts_spec.sh
   tests/spec/contracts/terraform_skill_spec.sh
+  tests/spec/contracts/workflow_scenarios_spec.sh
   tests/spec/contracts/workflow_orchestrator_skill_spec.sh
 )
 

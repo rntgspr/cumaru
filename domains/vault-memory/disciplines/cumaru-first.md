@@ -28,7 +28,7 @@ not through `.cumaru/skills/`.
 
 | Need | Prefer |
 |---|---|
-| Rank knowledge by query relevance | `cumaru context <query>` (read-only); the `cumaru-search` skill wraps it when the owning file is unknown. |
+| Rank knowledge by query relevance or find an exact term | `cumaru context <query-or-term>` (read-only); the `cumaru-search` skill wraps it when the owning file is unknown. |
 | Browse a directory and its file summaries | `cumaru tree [<dir>] [--deep]` (read-only). |
 | Outline a file or directory by its headings | `cumaru map [<dir-or-md>]` (read-only), then `cumaru get <path:start,end>...` for only the needed sections. |
 | Create, copy, move, or remove `.cumaru/` paths | `cumaru fs`; use an editor for ordinary prose. |
@@ -54,6 +54,7 @@ download. Project update, model download, and global upgrade are independent ope
 ## Red flags
 
 - Inspecting or editing source code through Cumaru instead of normal source, search, edit, and test tools.
+- Searching `.cumaru/` with raw `rg`, `grep`, or `cat` before a Cumaru surface; it drops summaries and declared relations.
 - Mutating `.cumaru/` structure by hand, or using `cumaru fs` to edit prose or tag bodies.
 - Running a Cumaru command only because it exists, without a relevant framework surface.
 - Bypassing dry-run, role boundaries, command guardrails, blockers, or required user confirmation.

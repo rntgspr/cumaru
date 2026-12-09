@@ -16,11 +16,14 @@ struct Declaration {
     owned: bool,
     tags: BTreeSet<String>,
     frontmatter: BTreeMap<String, bool>,
+    graph: BTreeMap<String, Yaml>,
 }
 
 pub(crate) struct Contract {
     pub tags: BTreeSet<String>,
     pub frontmatter: BTreeMap<String, bool>,
+    /// Field definitions that declare graph rules (`unique`, `inverse`, `states`) or a closed `values` set, keyed by field name.
+    pub graph: BTreeMap<String, Yaml>,
 }
 
 /// Reads declared frontmatter field optionality without inheriting parent entry metadata.
@@ -33,6 +36,21 @@ fn fields(value: &Yaml) -> BTreeMap<String, bool> {
             name.as_str()
                 .map(|name| (name.to_string(), value["optional"].as_bool() == Some(true)))
         })
+        .collect()
+}
+
+/// Keeps the frontmatter field definitions that declare graph rules (issue 177) or a closed `values` set (issue 065).
+fn graph(value: &Yaml) -> BTreeMap<String, Yaml> {
+    value
+        .as_hash()
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| {
+            ["unique", "inverse", "states", "values"]
+                .iter()
+                .any(|key| !value[*key].is_badvalue())
+        })
+        .filter_map(|(name, value)| name.as_str().map(|name| (name.to_string(), value.clone())))
         .collect()
 }
 
@@ -91,6 +109,7 @@ fn declarations(
             owned: value["framework"].as_bool().unwrap_or(false),
             tags: names(&value["tags"]),
             frontmatter: fields(&value["frontmatter"]),
+            graph: graph(&value["frontmatter"]),
         });
         declarations(value, &logical, &physical, rows)?;
     }
@@ -117,6 +136,7 @@ pub(crate) fn update_pairs(
         owned: config["root"]["framework"].as_bool() == Some(true),
         tags: BTreeSet::new(),
         frontmatter: BTreeMap::new(),
+        graph: BTreeMap::new(),
     };
     let mut local_rows = vec![root(local)];
     let mut source_rows = vec![root(source)];
@@ -239,6 +259,7 @@ pub(crate) fn install_files(
         owned: false,
         tags: BTreeSet::new(),
         frontmatter: BTreeMap::new(),
+        graph: BTreeMap::new(),
     }];
     declarations(&config["root"], "", "", &mut rows)?;
     let mut directories = BTreeSet::new();
@@ -331,6 +352,19 @@ pub(crate) fn tag_contracts(
 
 /// Resolves safe declared hosts with their tag names and entry-specific frontmatter contract.
 pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, Contract>, String> {
+    let (contracts, missing) = resolve(root, config)?;
+    match missing.first() {
+        Some(logical) => Err(format!("required config entry is missing: {logical}")),
+        None => Ok(contracts),
+    }
+}
+
+/// Resolves the configured tree like `contracts`, returning absent required literal entries instead of failing so doctor can report them.
+pub(crate) fn resolve(
+    root: &Path,
+    config: &Yaml,
+) -> Result<(BTreeMap<String, Contract>, Vec<String>), String> {
+    let mut missing = Vec::new();
     let mut rows = vec![Declaration {
         logical: ".".into(),
         physical: "index.md".into(),
@@ -339,6 +373,7 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
         owned: config["root"]["framework"].as_bool().unwrap_or(false),
         tags: names(&config["root"]["tags"]),
         frontmatter: fields(&config["root"]["frontmatter"]),
+        graph: graph(&config["root"]["frontmatter"]),
     }];
     declarations(&config["root"], "", "", &mut rows)?;
     let mut resolved: BTreeMap<String, (bool, bool, Contract)> = BTreeMap::new();
@@ -372,7 +407,7 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
             }
         };
         if candidates.is_empty() && !is_glob && !row.optional {
-            return Err(format!("required config entry is missing: {}", row.logical));
+            missing.push(row.logical.clone());
         }
         for candidate in candidates {
             if has_symlink_component(root, &candidate) {
@@ -414,6 +449,11 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
             } else {
                 candidate
             };
+
+            // Leaves a plainly absent wildcard directory index to the navigation check, which names the directory.
+            if is_glob && row.directory && !host.exists() && !host.is_symlink() {
+                continue;
+            }
             if has_symlink_component(root, &host)
                 || !host.is_file()
                 || canonical_inside(root, &host).is_none()
@@ -436,6 +476,7 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
                     return Err(format!("config destination collision: {rel}"));
                 }
                 contract.tags.extend(row.tags.clone());
+                contract.graph.extend(row.graph.clone());
                 for (field, optional) in &row.frontmatter {
                     if contract
                         .frontmatter
@@ -454,6 +495,7 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
                         Contract {
                             tags: row.tags.clone(),
                             frontmatter: row.frontmatter.clone(),
+                            graph: row.graph.clone(),
                         },
                     ),
                 );
@@ -471,10 +513,11 @@ pub(crate) fn contracts(root: &Path, config: &Yaml) -> Result<BTreeMap<String, C
         effective.extend(contract.frontmatter.clone());
         contract.frontmatter = effective;
     }
-    Ok(resolved
+    let contracts = resolved
         .into_iter()
         .map(|(host, (_, _, contract))| (host, contract))
-        .collect())
+        .collect();
+    Ok((contracts, missing))
 }
 
 /// Maps a literal logical directory entry to its physical path, honoring `path` overrides without filesystem access.
@@ -488,48 +531,10 @@ pub(crate) fn directory_path(config: &Yaml, logical: &str) -> Result<Option<Stri
         .map(|row| row.physical))
 }
 
-/// Resolves legacy v8 tag declarations and universal wildcard allowances for an exact host.
-pub(crate) fn legacy_tags(config: &Yaml, host: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    let mut expected = BTreeSet::new();
-    let mut allowed = BTreeSet::new();
-    let node = if host == "index.md" {
-        Some(&config["root"]["tags"])
-    } else {
-        host.strip_suffix("/index.md")
-            .filter(|s| !s.contains('/'))
-            .map(|pillar| &config["root"]["entities"][pillar]["tags"])
-    };
-    if let Some(tags) = node.and_then(Yaml::as_hash) {
-        expected.extend(tags.keys().filter_map(Yaml::as_str).map(String::from));
-    }
-    if let Some(tags) = config["meta"]["tags"].as_hash() {
-        for (name, value) in tags {
-            let Some(name) = name.as_str() else {
-                continue;
-            };
-            match value["host_file"].as_str() {
-                Some("*") => {
-                    allowed.insert(name.into());
-                }
-                Some(file)
-                    if file.ends_with(".md")
-                        && (file == host || Some(file) == host.rsplit('/').next()) =>
-                {
-                    expected.insert(name.into());
-                }
-                _ => {}
-            }
-        }
-    }
-    allowed.extend(expected.clone());
-    (expected, allowed)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
     use yaml_rust2::YamlLoader;
 
     /// Requires ownership on both logical entries and honors overrides without inheriting ownership.
@@ -588,10 +593,7 @@ mod tests {
     impl Fixture {
         /// Creates an isolated selector tree, including a metacharacter in its root path.
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let root =
                 std::env::temp_dir().join(format!("cumaru-tags[{}]-{nonce}", std::process::id()));
             fs::create_dir_all(root.join("renamed")).unwrap();
@@ -634,6 +636,20 @@ mod tests {
         );
     }
 
+    /// Skips a wildcard directory without index.md so doctor navigation can name it instead of aborting.
+    #[test]
+    fn skips_unindexed_wildcard_directory() {
+        let fixture = Fixture::new();
+        fs::create_dir_all(fixture.0.join("renamed/unindexed")).unwrap();
+        let config = YamlLoader::load_from_str(
+            "root:\n  pillar:\n    path: renamed\n    '*': {tags: [dir]}\n",
+        )
+        .unwrap()
+        .remove(0);
+        let result = tag_contracts(&fixture.0, &config).unwrap();
+        assert!(!result.contains_key("renamed/unindexed/index.md"));
+    }
+
     /// Rejects missing required entries, unsafe paths, and physical collisions before tag lookup.
     #[test]
     fn rejects_invalid_tree() {
@@ -654,6 +670,16 @@ mod tests {
                 .remove(0);
             assert!(tag_contracts(&fixture.0, &config).is_err());
         }
+    }
+
+    #[test]
+    fn resolve_returns_missing_required_entries() {
+        let fixture = Fixture::new();
+        let config = YamlLoader::load_from_str("root: {missing: {}, absent.md: {optional: true}}")
+            .unwrap()
+            .remove(0);
+        let (_, missing) = resolve(&fixture.0, &config).unwrap();
+        assert_eq!(missing, vec!["missing".to_string()]);
     }
 
     /// Seeds configured adopter paths and templates while excluding unconfigured source-only files.

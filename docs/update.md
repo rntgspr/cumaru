@@ -135,6 +135,7 @@ cumaru update skills codex --with git --apply
 top-level skill against the pinned source before mutation, and changes only
 those opt-in directories. `--clear` needs a valid local config but no network;
 it removes exact owned entries and leaves adopter skills and opt-ins in place.
+A hooks JSON file that the clear leaves as an empty object is deleted.
 See [`agent-adapters.md`](agent-adapters.md).
 
 ## Transaction

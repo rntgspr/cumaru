@@ -9,7 +9,6 @@ use std::{
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 use tokenizers::Tokenizer;
 
@@ -252,10 +251,7 @@ pub(crate) fn install(
     }
 
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_nanos();
+    let nonce = crate::paths::nonce();
     let staging = root.join(format!(".{}-{}-{nonce}", entry.name, std::process::id()));
     fs::create_dir(&staging).map_err(|e| e.to_string())?;
     let result = (|| {
@@ -470,10 +466,7 @@ mod tests {
 
     /// Create an isolated canonical scratch directory without changing HOME or process environment.
     pub(crate) fn scratch(label: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let root = fs::canonicalize(std::env::temp_dir())
             .unwrap()
             .join(format!(

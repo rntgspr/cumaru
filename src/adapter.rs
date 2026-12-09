@@ -23,6 +23,21 @@ const INSTRUCTIONS: [&str; 3] = [
     ".cumaru/disciplines/*.md",
 ];
 
+/// Reports whether an OpenCode instruction entry is Cumaru-owned under the default or resolved tree.
+fn owned_instruction(entry: &str) -> bool {
+    INSTRUCTIONS
+        .iter()
+        .any(|path| entry == *path || entry == crate::config::relocate(path))
+}
+
+/// Prefixes a hook command with the tree selector so hooks resolve the same tree without the caller's environment.
+fn command(base: &str) -> String {
+    match crate::config::root_override().ok().flatten() {
+        Some(dir) => format!("{}={dir} {base}", crate::config::ROOT_ENV),
+        None => base.to_string(),
+    }
+}
+
 impl Adapter {
     /// Returns the selected client's native skill directory.
     pub(crate) fn skills(self) -> &'static str {
@@ -103,7 +118,7 @@ fn block(
         }
     }
     output.push_str("<!-- END CUMARU-HOOK -->\n");
-    Ok(output)
+    Ok(crate::config::relocate(&output))
 }
 
 /// Replaces only complete owned bootstrap blocks while retaining adopter prose and creation provenance.
@@ -169,8 +184,8 @@ pub(crate) fn opencode(existing: Option<&str>) -> Result<String, String> {
     let instructions = value["instructions"]
         .as_array_mut()
         .ok_or("OpenCode instructions must be an array")?;
-    instructions.retain(|entry| !entry.as_str().is_some_and(|s| INSTRUCTIONS.contains(&s)));
-    instructions.extend(INSTRUCTIONS.map(|entry| Value::String(entry.into())));
+    instructions.retain(|entry| !entry.as_str().is_some_and(owned_instruction));
+    instructions.extend(INSTRUCTIONS.map(|entry| Value::String(crate::config::relocate(entry))));
     serde_json::to_string_pretty(&value)
         .map(|text| format!("{text}\n"))
         .map_err(|e| e.to_string())
@@ -187,6 +202,12 @@ const EVENTS: [&str; 3] = ["SessionStart", "UserPromptSubmit", "PreToolUse"];
 
 /// Reports whether a hook command is a current or legacy Cumaru-owned command for `event`.
 fn owned(event: &str, command: &str) -> bool {
+    // A selector prefix written by install/update stays Cumaru-owned under any valid tree name.
+    let command = command
+        .strip_prefix(&format!("{}=", crate::config::ROOT_ENV))
+        .and_then(|rest| rest.split_once(' '))
+        .filter(|(dir, _)| crate::config::valid_root(dir))
+        .map_or(command, |(_, base)| base);
     match event {
         "SessionStart" => {
             command == HOOK
@@ -232,15 +253,15 @@ pub(crate) fn hooks(existing: Option<&str>, codex: bool) -> Result<String, Strin
     for (event, entry) in [
         (
             "SessionStart",
-            json!({"matcher": "startup|resume|clear|compact|fork", "hooks": [{"type": "command", "command": HOOK}]}),
+            json!({"matcher": "startup|resume|clear|compact|fork", "hooks": [{"type": "command", "command": command(HOOK)}]}),
         ),
         (
             "UserPromptSubmit",
-            json!({"hooks": [{"type": "command", "command": PROMPT_HOOK}]}),
+            json!({"hooks": [{"type": "command", "command": command(PROMPT_HOOK)}]}),
         ),
         (
             "PreToolUse",
-            json!({"matcher": "Bash", "hooks": [{"type": "command", "command": PRETOOL_HOOK}]}),
+            json!({"matcher": "Bash", "hooks": [{"type": "command", "command": command(PRETOOL_HOOK)}]}),
         ),
     ] {
         if value["hooks"][event].is_null() {
@@ -306,7 +327,7 @@ pub(crate) fn clear(existing: &str, kind: &str) -> Result<String, String> {
             let instructions = instructions
                 .as_array_mut()
                 .ok_or("OpenCode instructions must be an array")?;
-            instructions.retain(|entry| !entry.as_str().is_some_and(|s| INSTRUCTIONS.contains(&s)));
+            instructions.retain(|entry| !entry.as_str().is_some_and(owned_instruction));
         }
     } else if let Some(hooks) = value.get_mut("hooks") {
         let hooks = hooks.as_object_mut().ok_or("hooks must be a JSON object")?;

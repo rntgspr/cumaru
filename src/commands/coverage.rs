@@ -14,7 +14,7 @@ use clap::{ArgGroup, Args};
 use glob::{MatchOptions, Pattern};
 use yaml_rust2::Yaml;
 
-use crate::config::{self, CONFIG_FILE, CUMARU_DIR};
+use crate::config::{self, CONFIG_FILE, cumaru_dir};
 use crate::config_tree;
 use crate::references::{self, Status, resolve};
 use crate::tags;
@@ -91,7 +91,7 @@ impl Buckets {
     fn hosts_label(&self) -> String {
         self.spec_dirs
             .iter()
-            .map(|dir| format!(".cumaru/{dir}/"))
+            .map(|dir| format!("{}{dir}/", config::dir_prefix()))
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -109,7 +109,7 @@ pub fn run(args: CoverageArgs) -> ExitCode {
         Mode::Report
     };
 
-    match execute(Path::new(CUMARU_DIR)) {
+    match execute(Path::new(cumaru_dir())) {
         Ok((buckets, defects)) => {
             let _ = io::stdout()
                 .lock()
@@ -263,6 +263,7 @@ fn source_files(tracked: Vec<String>, globs: &[Pattern]) -> BTreeSet<String> {
             !EXCLUDED_PREFIXES
                 .iter()
                 .any(|prefix| path.starts_with(prefix))
+                && !path.starts_with(&config::dir_prefix())
                 && !EXCLUDED_FILES.contains(&path.as_str())
                 && (globs.is_empty() || globs.iter().any(|glob| glob.matches_with(path, options)))
         })
@@ -535,7 +536,6 @@ fn report(out: &mut Vec<u8>, b: &Buckets, stale: &[&Row], invalid: &[&Row]) {
 mod tests {
     use super::*;
     use crate::references::table_row;
-    use std::time::{SystemTime, UNIX_EPOCH};
     use yaml_rust2::YamlLoader;
 
     /// Disposable project with a `.cumaru/` tree, removed on drop.
@@ -544,10 +544,7 @@ mod tests {
     impl Fixture {
         /// Creates a canonical project directory containing `.cumaru/` and `src/`.
         fn new(label: &str) -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let base = std::env::temp_dir().join(format!(
                 "cumaru-coverage-{label}-{}-{nonce}",
                 std::process::id()

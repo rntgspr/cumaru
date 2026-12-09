@@ -123,7 +123,7 @@ fn host_path(root: &Path, file: &str) -> Result<PathBuf, String> {
             .find(|ancestor| fs::canonicalize(ancestor).is_ok_and(|canonical| canonical == root));
         let lexical_root = lexical_root.ok_or("absolute file path is outside .cumaru/")?;
         root.join(path.strip_prefix(lexical_root).map_err(|e| e.to_string())?)
-    } else if path.starts_with(config::CUMARU_DIR) {
+    } else if path.starts_with(config::cumaru_dir()) {
         std::env::current_dir()
             .map_err(|e| e.to_string())?
             .join(path)
@@ -145,7 +145,7 @@ fn host_path(root: &Path, file: &str) -> Result<PathBuf, String> {
 
 /// Audits or edits one validated host, or walks the complete tree without requiring config for all modes.
 fn execute(operation: Operation) -> Result<bool, String> {
-    let root = Path::new(config::CUMARU_DIR);
+    let root = Path::new(config::cumaru_dir());
     if paths::is_symlink(root) || !root.is_dir() {
         return Err(".cumaru/ must be a real directory".into());
     }
@@ -169,14 +169,11 @@ fn execute(operation: Operation) -> Result<bool, String> {
     let (expected, allowed) = if reference {
         (BTreeSet::new(), BTreeSet::from(["reference".into()]))
     } else {
+        // config::load accepts only v9, so tags resolve through the v9 tree alone (issue 143).
         let config = config::load(&root)?;
-        if config["version"].as_i64() == Some(9) {
-            let contracts = config_tree::tag_contracts(&root, &config)?;
-            let expected = contracts.get(&rel).cloned().unwrap_or_default();
-            (expected.clone(), expected)
-        } else {
-            config_tree::legacy_tags(&config, &rel)
-        }
+        let contracts = config_tree::tag_contracts(&root, &config)?;
+        let expected = contracts.get(&rel).cloned().unwrap_or_default();
+        (expected.clone(), expected)
     };
 
     match operation {
@@ -366,10 +363,7 @@ mod tests {
     /// Preserves host bytes on concurrent edits and preserves permissions on successful publication.
     #[test]
     fn publishes_without_clobbering_changes() {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let root =
             std::env::temp_dir().join(format!("cumaru-tag-publish-{}-{nonce}", std::process::id()));
         fs::create_dir(&root).unwrap();

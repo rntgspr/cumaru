@@ -21,7 +21,7 @@ Describe 'native model activation and release'
     cli model release >/dev/null
     cli model release >/dev/null
     before=$(snapshot)
-    When call cli context 'egg recipes'
+    When call cli context 'egg recipes' --cli
     The status should equal 0
     The output should include 'eggs.md'
     The error should include 'backend=lightweight'

@@ -137,12 +137,13 @@ pub(crate) fn merge_json(
         .transpose()
         .map_err(|e| e.to_string())?;
     let output = if clear {
-        adapter::clear(existing.unwrap(), kind)?
+        adapter::clear(existing.unwrap(), kind)
     } else if kind == "opencode" {
-        adapter::opencode(existing)?
+        adapter::opencode(existing)
     } else {
-        adapter::hooks(existing, Some(path) == adapter::Adapter::Codex.hooks())?
-    };
+        adapter::hooks(existing, Some(path) == adapter::Adapter::Codex.hooks())
+    }
+    .map_err(|e| format!("{path}: {e}"))?;
     add(
         project,
         changes,
@@ -188,7 +189,8 @@ pub(crate) fn clear_plan(
                         adapter::clear(
                             std::str::from_utf8(&before).map_err(|e| e.to_string())?,
                             "markdown",
-                        )?
+                        )
+                        .map_err(|e| format!("{path}: {e}"))?
                         .into_bytes(),
                     ),
                     false,
@@ -199,6 +201,18 @@ pub(crate) fn clear_plan(
         }
         if let Some(path) = target.hooks() {
             merge_json(project, path, "hooks", true, changes)?;
+
+            // A hooks file emptied by this clear is removed, matching uninstall.
+            if let Some(change) = changes.get_mut(path)
+                && change.original != change.content
+                && let Some(content) = &change.content
+                && serde_json::from_slice::<serde_json::Value>(content)
+                    .ok()
+                    .and_then(|value| value.as_object().map(|object| object.is_empty()))
+                    == Some(true)
+            {
+                change.content = None;
+            }
         }
     }
     Ok(())

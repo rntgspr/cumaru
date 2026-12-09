@@ -283,6 +283,60 @@ Describe 'doctor configuration reference cached daily from main'
     The status should be success
     The output should include '[warn] Configuration drift'
     The output should include 'drift was not checked'
-    The path "$PROJECT/.cumaru/.cache" should not be exist
+    The path "$PROJECT/.cumaru/.cache/failed-$(date -u +%F)" should be file
+    The path "$PROJECT/.cumaru/.cache/config-$(date -u +%F).yaml" should not be exist
+  End
+
+  It 'attempts an unavailable reference once per day across doctor runs'
+    sed -i.bak 's/^domain: sdlc-light/domain: custom-domain/' "$PROJECT/.cumaru/config.yaml" && rm "$PROJECT/.cumaru/config.yaml.bak"
+    : > "$CUMARU_TEST_REQUESTS"
+    cli doctor >/dev/null 2>&1
+    When call cli doctor
+    The status should be success
+    The output should include 'an earlier attempt today failed'
+    The value "$(grep -c 'commits/main' "$CUMARU_TEST_REQUESTS")" should equal 1
+  End
+
+  It 'reuses the reference fetched by update for its doctor postcheck'
+    printf '\nChanged framework prose.\n' >> "$PROJECT/.cumaru/roles/lead.md"
+    git_baseline
+    rm -rf "$PROJECT/.cumaru/.cache"
+    : > "$CUMARU_TEST_REQUESTS"
+    When call cli update --apply
+    The status should be success
+    The output should include 'doctor checks passed'
+    The error should be present
+    The value "$(grep -c 'commits/main' "$CUMARU_TEST_REQUESTS")" should equal 1
+    The value "$(grep -c 'domains/sdlc-light/config.yaml' "$CUMARU_TEST_REQUESTS")" should equal 1
+    The path "$PROJECT/.cumaru/.cache/config-$(date -u +%F).yaml" should be file
+  End
+End
+
+Describe 'native tag on a pre-v9 config (issue 143)'
+  BeforeEach 'installed_setup'
+  AfterEach 'native_cleanup'
+
+  It 'fails config validation without reading or writing the target'
+    perl -pi -e 's/^version: 9/version: 8/' "$PROJECT/.cumaru/config.yaml"
+    before=$(snapshot)
+    When call cli tag domain.md
+    The status should equal 1
+    The output should be blank
+    The error should include 'invalid .cumaru/config.yaml'
+    The value "$(snapshot)" should equal "$before"
+  End
+End
+
+Describe 'native base domain alias (issue 170)'
+  BeforeEach 'native_setup'
+  AfterEach 'native_cleanup'
+
+  It 'names the real base source path in the drift reference'
+    cli install >/dev/null 2>&1
+    perl -pi -e 's/, doctor: \{after: \{warm: false\}\}//' "$PROJECT/.cumaru/config.yaml"
+    When call cli doctor
+    The status should be success
+    The output should include 'reference: domains/__base/config.yaml on GitHub main'
+    The output should not include 'domains/base/config.yaml'
   End
 End

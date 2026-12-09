@@ -14,7 +14,14 @@ cumaru context --full "look for egg recipes" # every ranked file, not the best 1
 cumaru context --warm          # build or refresh the vector cache only
 cumaru context --reset [QUERY] # delete and rebuild the vector cache
 cumaru context --scope source "vector cache" # one scope only
+cumaru context "look for egg recipes" --cli   # humans only: show captured errors on stderr
 ```
+
+> **Agents must not pass `--cli`.** `cumaru context` is an agent command and is
+> silent by default: stderr stays empty and stdout carries only result rows.
+> `--cli` is for a human at a terminal; it prints the captured errors, cache
+> progress, backend notice, and the files `meta.context` leaves out on stderr.
+> Exit codes are the same in both modes.
 
 Output is headerless TSV: a [`cumaru get`](get.md) selector, then a score from
 `0.00` to `10.00` with exactly two decimal places, the same selector form that
@@ -57,7 +64,11 @@ glob walks from its literal prefix (`app/src`); a missing prefix is skipped
 like a missing path, and a glob that matches no file is silent.
 
 A `.cumaru/` file covered by both lists belongs to the longest (most specific)
-entry; one covered by neither is not indexed. Absolute paths, `..` segments, and
+entry; one covered by neither is not indexed. With `--cli`, the command names
+every visible `.cumaru/` Markdown file left out this way, so a partial search is
+not mistaken for a complete one. The base domain ships `adopter: []`, so adopter
+content in a base install is not ranked by default; list the adopter's own
+directories in `meta.context.adopter` to include them. Absolute paths, `..` segments, and
 (`framework`/`adopter`) symlinked entries are configuration errors. A listed path
 that does not exist is skipped silently and does not change the exit status;
 `cumaru doctor` reports it under [Context paths](doctor.md#the-11-checks). Without a config, an unreadable one, or no `meta.context`, every visible
@@ -108,9 +119,8 @@ cumaru context: .cumaru/.cache/context/framework/: cached 992 chunks (992 new fr
 `--warm` builds without ranking and reports `vector cache is up to date` when
 nothing changed; without an enabled encoder it reports that there is nothing to
 cache and exits 0. `--reset` deletes `.cumaru/.cache/context/` first, or only
-`.cumaru/.cache/context/<scope>/` with `--scope`. Known defect: without an
-enabled encoder, `--reset` currently prints the nothing-to-cache notice, exits
-0, and leaves the cache on disk ([issue 169](../durable-memory/issues/issue_169.md)).
+`.cumaru/.cache/context/<scope>/` with `--scope`, also when no encoder is
+enabled.
 `cumaru update --apply` warms every scope's cache after a successful publication or an
 up-to-date check, warning instead of failing. `cumaru doctor` warms only the
 `adopter` scope, after a passing report and only with `meta.doctor.after.warm: true`,
@@ -147,9 +157,14 @@ the model's 512-token limit. No persistent document/vector index is implemented.
 
 Code, headings, and links remain textual signals. Links are not followed. Hidden
 descendants are pruned; root/host symlinks and unsafe traversal paths are rejected.
-Individual UTF-8, read, budget, or traversal failures are reported on stderr while
-safe rows still emit, with status 1. Invalid queries, roots, or cached models fail
-before ranking output. Empty visible inventories succeed with no rows.
+Individual UTF-8, read, budget, or traversal failures still let safe rows emit,
+with status 1. Invalid queries, roots, configs, or cached models fail before
+ranking output with no rows. An invalid `config.yaml` (including a pre-v9 config)
+is such a failure, not a config-free fallback. Failures are reported on stderr
+only with `--cli`; by default they are silent and only the status shows them.
+Empty visible inventories succeed with no rows. `--reset` removes the selected
+scope cache (or the whole context cache without `--scope`) even when no encoder
+is enabled.
 
 Exit codes: `0` complete ranking; `1` validation/runtime/partial-result failure;
 `2` malformed invocation. No project, model, adapter, or Git state is modified.

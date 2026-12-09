@@ -43,6 +43,37 @@ CPUs are refused before installation.
   `brew uninstall`.
 - An unsupported Linux ARM64 CPU fails with the FP16 message and installs nothing.
 
+## Two Linux ARM64 assets (core side, 2026-12-08)
+
+Renato's decision: ship an ARMv8.0 baseline and an FP16-optimized Linux ARM64
+asset, with Homebrew selecting between them. The tap and formula belong to the
+tap owner; the core owns the assets, checks and the contract in the
+[Homebrew distribution](../specs/rust.md#homebrew-distribution) section.
+
+- The release matrix builds `cumaru-aarch64-unknown-linux-musl` (baseline, no
+  `+fp16`) and `cumaru-aarch64-unknown-linux-musl-fp16` (`+fp16`). It publishes
+  five assets. Installer, upgrade and npm consumers keep the unsuffixed name.
+- gemm-f16 0.17/0.18 already dispatch FP16 kernels through
+  `is_aarch64_feature_detected!`. A current stable toolchain (rustc 1.100.1)
+  builds the baseline without `+fp16`, in both Alpine and a CI-like Ubuntu
+  24.04 with `musl-gcc`. The original assembler failure no longer reproduces.
+- Simulated, not real hardware: under qemu emulating a Cortex-A53, which traps
+  `fadd h0,h0,h0`, the baseline passed version, help, lightweight ranking and
+  bge-micro-v2 encoder ranking. The FP16 build also passed the same paths.
+- Trade-off: the encoder runs in F32, so neither build executed an FP16
+  instruction on the exercised paths. The optimized asset shows no measured
+  benefit today. It is kept per the decision, but a baseline-only release would
+  be simpler.
+
+- The tap owner adopted the selection contract (load-time choice, no refusal).
+  With these 0.15.6 test artifacts, `brew install`, `brew test` and
+  `brew audit --strict` passed in a linux/arm64 container on both paths. The
+  baseline path used a faked cpuinfo, so this is container evidence on an
+  FP16-capable host. The formula bump waits for the first release after 0.15.6.
+
+Still open: install, `brew test` and audit on each platform; a real non-FP16
+ARM64 host; and the formula change, owned by the tap.
+
 ## References
 
 - [Published formula](https://github.com/rntgspr/homebrew-tap/blob/main/Formula/cumaru.rb)

@@ -88,6 +88,12 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
+    // An invalid tree selector stops every command before it reads or writes.
+    if let Err(error) = config::root_override() {
+        eprintln!("cumaru: {error}");
+        return ExitCode::from(2);
+    }
+
     match cli.command {
         Some(Command::Model(args)) => commands::model::run(args),
         Some(Command::Context(args)) => commands::context::run(args),

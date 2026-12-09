@@ -10,16 +10,21 @@ native_setup() {
   cp "$REPO_ROOT/tests/native/curl-stub.sh" "$NATIVE_TMP/bin/curl"
   chmod +x "$NATIVE_TMP/bin/curl"
   : > "$CUMARU_TEST_REQUESTS"
+  write_inventory "$REPO_ROOT"
+  export CUMARU_TEST_INVENTORY="$NATIVE_TMP/inventory.json"
+}
+
+# Serves the closed main tree listing for every file currently under one source root.
+write_inventory() {
   {
     printf '{"truncated":false,"tree":['
     separator=''
     while IFS= read -r path; do
       printf '%s{"path":"%s","type":"blob","mode":"100644"}' "$separator" "$path"
       separator=,
-    done < <(cd "$REPO_ROOT" && find domains skills models -type f | LC_ALL=C sort)
+    done < <(cd "$1" && find domains skills models -type f | LC_ALL=C sort)
     printf ']}'
   } > "$NATIVE_TMP/inventory.json"
-  export CUMARU_TEST_INVENTORY="$NATIVE_TMP/inventory.json"
 }
 
 # Removes only the fixture directory allocated by this example.
@@ -95,4 +100,70 @@ tree_setup() {
   write_md "$PROJECT/.cumaru/area/leaf.md" 'Area leaf behavior is available after explicit selection.'
   write_md "$PROJECT/.cumaru/.hidden.md" 'Hidden files are deliberately excluded from navigation.'
   mkdir -p "$PROJECT/.cumaru/unindexed"
+}
+
+# Installs sdlc-light from a private source copy so a framework file can carry a tag fixture.
+replay_setup() {
+  native_setup
+  mkdir -p "$NATIVE_TMP/source"
+  cp -R "$REPO_ROOT/domains" "$REPO_ROOT/skills" "$REPO_ROOT/models" "$NATIVE_TMP/source/"
+  export CUMARU_TEST_SOURCE="$NATIVE_TMP/source"
+  cli install agent codex --domain sdlc-light >/dev/null 2>&1
+  REPLAY_FRONTMATTER=$(sed -n 1,5p "$REPO_ROOT/domains/sdlc-light/roles/lead.md")
+  REPLAY_TARGET="$PROJECT/.cumaru/roles/lead.md"
+}
+
+# Wraps one fixture file in the canonical role frontmatter that doctor postchecks require.
+replay_wrap() { printf '%s\n\n' "$REPLAY_FRONTMATTER"; cat "$1"; }
+
+# Serves the fixture source as the canonical role and installs the fixture local body.
+replay_fixture() {
+  fixture="$REPO_ROOT/tests/fixtures/update-tags/$1"
+  replay_wrap "$fixture/source.md" > "$CUMARU_TEST_SOURCE/domains/sdlc-light/roles/lead.md"
+  replay_wrap "$fixture/local.md" > "$REPLAY_TARGET"
+}
+
+# Rewrites one top-level key of the served main config to model a version or domain gate.
+source_config_set() {
+  sed "s/^$1: .*/$1: $2/" "$CUMARU_TEST_SOURCE/domains/sdlc-light/config.yaml" > "$NATIVE_TMP/config.yaml"
+  mv "$NATIVE_TMP/config.yaml" "$CUMARU_TEST_SOURCE/domains/sdlc-light/config.yaml"
+}
+
+# Materializes one adopter intake item from the installed template with explicit tracker provenance.
+tracker_item() {
+  mkdir -p "$(dirname "$PROJECT/.cumaru/$3")"
+  sed -e "s/^key: .*/key: $2/" -e "s/^tracker: .*/tracker: $4/" -e 's/^targets: \[\]/targets: [meta]/' \
+    "$PROJECT/.cumaru/templates/$1" > "$PROJECT/.cumaru/$3"
+  printf '\n## Refined local context\n\nCurated %s acceptance stays adopter-owned.\n' "$4" >> "$PROJECT/.cumaru/$3"
+}
+
+# Commits every project change so the next apply starts from a clean recovery point.
+git_commit_all() {
+  (cd "$PROJECT" && git add -A && git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm "$1")
+}
+
+# Applies a canonical intake index refresh twice and requires the second run to change nothing.
+tracker_refresh_twice() {
+  cli update intake/index.md --apply >/dev/null 2>&1 || return
+  git_commit_all 'canonical intake index' || return
+  first=$(snapshot)
+  cli update intake/index.md --apply >/dev/null 2>&1 || return
+  test "$(snapshot)" = "$first"
+}
+
+# Installs a fixture and runs doctor once so the dated drift cache exists before snapshots.
+doctor_setup() {
+  replay_setup
+  cli doctor >/dev/null 2>&1
+}
+
+# Writes one specification leaf with the sdlc-light specs frontmatter contract.
+spec_leaf() {
+  mkdir -p "$(dirname "$1")"
+  printf -- '---\nhuman_revised: false\nname: %s\nsummary: Area leaf behavior is available after explicit selection here.\ndepends-on: []\ntargets: [meta]\n---\n\n# Leaf\n' "$2" > "$1"
+}
+
+# Replaces the lead role summary with N repeated ASCII letters to probe length boundaries.
+summary_repeat() {
+  COUNT=$1 perl -pi -e 's/^summary: .*/"summary: " . ("a" x $ENV{COUNT})/e' "$PROJECT/.cumaru/roles/lead.md"
 }

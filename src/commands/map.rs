@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use clap::Args;
 
 use crate::commands::get::selector;
-use crate::config::CUMARU_DIR;
+use crate::config::cumaru_dir;
 use crate::markdown::{markdown_escape, read_headings};
 use crate::paths::{
     file_name, is_symlink, normalize_target, resolve_target, validate_target_syntax,
@@ -49,7 +49,7 @@ fn execute(args: &MapArgs) -> Result<bool, String> {
     let target = normalize_target(args.target.as_deref());
     validate_target_syntax(&target)?;
 
-    let cumaru = Path::new(CUMARU_DIR);
+    let cumaru = Path::new(cumaru_dir());
     if is_symlink(cumaru) || !cumaru.is_dir() {
         return Err(".cumaru/ not found or is a symlink".into());
     }

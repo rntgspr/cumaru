@@ -81,7 +81,7 @@ fn confirmed(answer: &str) -> bool {
 
 /// Validates a real install tree and captures every regular byte without requiring valid configuration contents.
 fn tree_snapshot(project: &Path) -> Result<Option<BTreeMap<String, Vec<u8>>>, String> {
-    let root = paths::project_destination(project, config::CUMARU_DIR)?;
+    let root = paths::project_destination(project, config::cumaru_dir())?;
     match fs::symlink_metadata(&root) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
@@ -91,7 +91,7 @@ fn tree_snapshot(project: &Path) -> Result<Option<BTreeMap<String, Vec<u8>>>, St
         Ok(_) => {}
     }
     for marker in ["index.md", config::CONFIG_FILE] {
-        if artifacts::read(project, &format!(".cumaru/{marker}"))?.is_none() {
+        if artifacts::read(project, &format!("{}{marker}", config::dir_prefix()))?.is_none() {
             return Err(
                 "refusing to uninstall: expected regular index.md + config.yaml in .cumaru/".into(),
             );
@@ -99,7 +99,7 @@ fn tree_snapshot(project: &Path) -> Result<Option<BTreeMap<String, Vec<u8>>>, St
     }
     let mut files = BTreeMap::new();
     for path in artifacts::managed_inventory(&root, false)? {
-        let bytes = artifacts::read(project, &format!(".cumaru/{path}"))?
+        let bytes = artifacts::read(project, &format!("{}{path}", config::dir_prefix()))?
             .ok_or_else(|| format!("install file disappeared during preflight: {path}"))?;
         files.insert(path, bytes);
     }
@@ -191,7 +191,7 @@ fn apply(plan: &Plan) -> Result<(), String> {
         }
         fs::remove_dir_all(paths::project_destination(
             &plan.project,
-            config::CUMARU_DIR,
+            config::cumaru_dir(),
         )?)
         .map_err(|error| {
             format!("cannot completely remove .cumaru/: {error}; removal may be partial")
@@ -204,17 +204,13 @@ fn apply(plan: &Plan) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::adapter;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     struct Fixture(PathBuf);
 
     impl Fixture {
         /// Creates a disposable install whose invalid config proves uninstall does not require schema validation.
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let project = std::env::temp_dir()
                 .join(format!("cumaru-uninstall-{}-{nonce}", std::process::id()));
             fs::create_dir_all(project.join(".cumaru/.hidden")).unwrap();

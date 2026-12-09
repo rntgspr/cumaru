@@ -64,7 +64,8 @@ snapshot, another PATH entry, or the former `cuma` binary. Resolve old aliases
 and PATH precedence deliberately when switching executables.
 
 Platform assets are published in [release 0.10.0](https://github.com/rntgspr/cumaru/releases/tag/0.10.0).
-Linux ARM64 requires FP16 CPU instruction support. Publication and target
+Releases after 0.15.6 ship a baseline Linux ARM64 asset that needs no FP16,
+plus an optional `-fp16` variant; releases up to 0.15.6 require FP16. Publication and target
 verification are recorded in the [native specification](../durable-memory/specs/rust.md#release-verification).
 Previously installed `cuma` session hooks are recognized during native refresh
 and cleanup so they can be replaced without duplicating Cumaru-owned entries.

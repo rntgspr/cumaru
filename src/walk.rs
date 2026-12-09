@@ -115,17 +115,13 @@ impl Walk<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     struct Fixture(PathBuf);
 
     impl Fixture {
         /// Creates an isolated tree containing mixed file types and a hidden branch.
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let root =
                 std::env::temp_dir().join(format!("cumaru-walk-{}-{nonce}", std::process::id()));
             fs::create_dir_all(root.join("child")).unwrap();

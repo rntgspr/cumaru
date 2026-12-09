@@ -78,14 +78,14 @@ impl Report {
 
 /// Runs read-only health checks against the current project's fixed framework directory, then the opt-in adopter cache warm.
 pub fn run(args: DoctorArgs) -> ExitCode {
-    match inspect(Path::new(config::CUMARU_DIR)) {
+    match inspect(Path::new(config::cumaru_dir())) {
         Ok(report) => {
             print!("{}", report.render(args.quiet));
             if report.failed() {
                 return ExitCode::FAILURE;
             }
 
-            match after_warm(Path::new(config::CUMARU_DIR)) {
+            match after_warm(Path::new(config::cumaru_dir())) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
                     eprintln!("cumaru doctor: vector cache warm failed: {message}");
@@ -112,6 +112,11 @@ fn after_warm(root: &Path) -> Result<(), String> {
 
 /// Loads a safe v9 tree once, validates configured hosts, and reports independent cached health checks.
 pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
+    inspect_with(root, None)
+}
+
+/// Runs `inspect`, comparing drift against `fresh` main config text already downloaded in this run when given (issue 166).
+pub(crate) fn inspect_with(root: &Path, fresh: Option<&str>) -> Result<Report, String> {
     if paths::is_symlink(root) || !root.is_dir() {
         return Err("a real .cumaru/ directory is required; run cumaru install first".into());
     }
@@ -122,8 +127,8 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
         return Err("a regular .cumaru/config.yaml is required".into());
     }
     let config_text = fs::read_to_string(&config_path).map_err(|error| error.to_string())?;
-    let documents =
-        yaml_rust2::YamlLoader::load_from_str(&config_text).map_err(|error| error.to_string())?;
+    let documents = yaml_rust2::YamlLoader::load_from_str(&config_text)
+        .map_err(|error| format!("cannot parse .cumaru/config.yaml: {error}"))?;
     if documents.len() == 1
         && documents[0]["version"]
             .as_i64()
@@ -133,7 +138,7 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
     }
     let config = config::parse(&config_text)?;
     validate_workflows(project, &config)?;
-    let contracts = config_tree::contracts(&root, &config)?;
+    let (contracts, missing) = config_tree::resolve(&root, &config)?;
 
     let mut files = BTreeMap::new();
     let mut navigation = Vec::new();
@@ -185,7 +190,10 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
         .values()
         .flat_map(|contract| contract.tags.iter().cloned())
         .collect();
-    let mut configured = Vec::new();
+    let mut configured: Vec<String> = missing
+        .iter()
+        .map(|logical| format!("{logical}: required config entry is missing"))
+        .collect();
     let mut malformed = Vec::new();
     let mut tag_warnings = Vec::new();
     let mut stale = Vec::new();
@@ -198,6 +206,23 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
             Ok(frontmatter) => {
                 if let Err(error) = markdown::validate_summary(&frontmatter["summary"]) {
                     navigation.push(format!("{host}: {error}"));
+                }
+
+                // A leaf copied from a template must not keep its placeholder values (issue 065).
+                if !host.starts_with("templates/") {
+                    for (field, value) in frontmatter.as_hash().into_iter().flatten() {
+                        let (Some(field), Some(value)) = (field.as_str(), value.as_str()) else {
+                            continue;
+                        };
+                        let value = value.trim();
+                        if value.starts_with("Replace with ")
+                            || (value.starts_with('<') && value.ends_with('>'))
+                        {
+                            stale.push(format!(
+                                "{host}: {field} keeps the template placeholder '{value}'"
+                            ));
+                        }
+                    }
                 }
                 if host.starts_with("disciplines/")
                     && host != "disciplines/index.md"
@@ -227,6 +252,32 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
                     {
                         configured.push(format!(
                             "{host}: missing required frontmatter field '{field}'"
+                        ));
+                    }
+                }
+
+                // A field with a closed `values` set rejects any other present value (issue 065).
+                for (field, rule) in contract
+                    .map(|contract| &contract.graph)
+                    .into_iter()
+                    .flatten()
+                {
+                    let Some(allowed) = rule["values"].as_vec() else {
+                        continue;
+                    };
+                    let present = &frontmatter[field.as_str()];
+                    if present.is_badvalue() || present.is_null() {
+                        continue;
+                    }
+                    if !allowed.contains(present) {
+                        let names: Vec<&str> = allowed.iter().filter_map(Yaml::as_str).collect();
+                        let shown = present
+                            .as_str()
+                            .map(String::from)
+                            .unwrap_or_else(|| format!("{present:?}"));
+                        configured.push(format!(
+                            "{host}: {field} value '{shown}' is not one of: {}",
+                            names.join(", ")
                         ));
                     }
                 }
@@ -282,7 +333,8 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
                     if !contract.is_some_and(|contract| contract.tags.contains(&name)) {
                         continue;
                     }
-                    let verdict = if name == "reference" {
+                    // Touched and reference rows name project-root files; files rows stay host-relative.
+                    let verdict = if name == "reference" || name == "touched" {
                         references::resolve(&root, &target)
                     } else {
                         file_reference(&root, host, &target)
@@ -304,6 +356,21 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
         }
         if text.contains("<!-- BEGIN RAW") {
             raw.push(host.clone());
+        }
+    }
+
+    // The universal discipline and every discipline the domain.md table declares must be installed.
+    let mut required = BTreeSet::from(["disciplines/cumaru-first.md".to_string()]);
+    if let Some(domain) = files.get("domain.md") {
+        for cell in domain.split('`').skip(1).step_by(2) {
+            if cell.starts_with("disciplines/") && cell.ends_with(".md") && !cell.contains("..") {
+                required.insert(cell.to_string());
+            }
+        }
+    }
+    for path in required {
+        if !files.contains_key(&path) {
+            navigation.push(format!("{path}: required discipline is missing"));
         }
     }
 
@@ -330,7 +397,30 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
         false,
         instruction_issues(project, &files),
     );
-    let (blocking, drift_issues) = drift(&root, &config_text, &config, &today(), &fetch_main)?;
+    // Graph checks report only when some contract declares graph rules (issue 177).
+    if contracts.values().any(|contract| {
+        contract.graph.values().any(|rule| {
+            ["unique", "inverse", "states"]
+                .iter()
+                .any(|key| !rule[*key].is_badvalue())
+        })
+    }) {
+        let (errors, warnings) = graph(&files, &contracts);
+        report.check("Graph integrity", true, errors);
+        report.check("Graph review", false, warnings);
+    }
+
+    let reuse = |_: &str| Ok(fresh.unwrap_or_default().as_bytes().to_vec());
+    let fetch: &dyn Fn(&str) -> Result<Vec<u8>, String> =
+        if fresh.is_some() { &reuse } else { &fetch_main };
+    let (blocking, drift_issues) = drift(
+        &root,
+        &config_text,
+        &config,
+        &today(),
+        fresh.is_some(),
+        fetch,
+    )?;
     report.check("Configuration drift", blocking, drift_issues);
     Ok(report)
 }
@@ -338,11 +428,13 @@ pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
 /// Validates workflow dependencies, cycles, and safe installed skill availability without executing them.
 fn validate_workflows(project: &Path, config: &Yaml) -> Result<(), String> {
     for (name, workflow) in config["workflows"].as_hash().into_iter().flatten() {
+        let name = name.as_str().unwrap_or_default();
         let steps = workflow["steps"]
             .as_hash()
             .ok_or("workflow steps must be a mapping")?;
         let mut completed = BTreeSet::new();
         for (step, value) in steps {
+            let label = step.as_str().unwrap_or_default();
             let skill = value["skill"]
                 .as_str()
                 .ok_or("workflow skill must be a string")?;
@@ -354,13 +446,14 @@ fn validate_workflows(project: &Path, config: &Yaml) -> Result<(), String> {
                 });
             if !installed {
                 return Err(format!(
-                    "workflow {name:?}, step {step:?}: unavailable installed skill '{skill}'"
+                    "workflow '{name}', step '{label}': unavailable installed skill '{skill}'"
                 ));
             }
             for dependency in value["needs"].as_vec().into_iter().flatten() {
                 if dependency == step || !steps.contains_key(dependency) {
                     return Err(format!(
-                        "workflow {name:?}, step {step:?}: invalid dependency {dependency:?}"
+                        "workflow '{name}', step '{label}': invalid dependency '{}'",
+                        dependency.as_str().unwrap_or_default()
                     ));
                 }
             }
@@ -384,7 +477,7 @@ fn validate_workflows(project: &Path, config: &Yaml) -> Result<(), String> {
             completed.extend(ready);
         }
         if completed.len() != steps.len() {
-            return Err(format!("workflow {name:?}: dependency cycle"));
+            return Err(format!("workflow '{name}': dependency cycle"));
         }
     }
     Ok(())
@@ -496,6 +589,124 @@ fn instruction_issues(project: &Path, files: &BTreeMap<String, String>) -> Vec<S
 /// Highest configuration version this binary validates; a newer reference requires `cumaru upgrade`, then `cumaru migrate`.
 const SUPPORTED_VERSION: i64 = 9;
 
+/// Reads a frontmatter value as strings: a scalar string or the strings of a sequence.
+fn strings(value: &Yaml) -> Vec<String> {
+    match value {
+        Yaml::String(text) if !text.is_empty() => vec![text.clone()],
+        Yaml::Array(items) => items
+            .iter()
+            .filter_map(Yaml::as_str)
+            .filter(|text| !text.is_empty())
+            .map(String::from)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Resolves an edge value to a known host relative to the node's directory, its parent (for directory nodes), or the tree root,
+/// as a file, a `.md` file, or a directory node's `index.md`.
+fn edge_target(host: &str, value: &str, known: &BTreeSet<&str>) -> Option<String> {
+    let value = value.trim_start_matches("./").trim_end_matches('/');
+    let directory = host.rsplit_once('/').map_or("", |(directory, _)| directory);
+    let parent = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
+    let mut candidates = Vec::new();
+    for base in [directory, parent, ""] {
+        let joined = if base.is_empty() {
+            value.to_string()
+        } else {
+            format!("{base}/{value}")
+        };
+        candidates.push(format!("{joined}.md"));
+        candidates.push(format!("{joined}/index.md"));
+        candidates.push(joined);
+    }
+    candidates
+        .into_iter()
+        .find(|candidate| known.contains(candidate.as_str()))
+}
+
+/// Checks configured graph rules deterministically and returns `(errors, warnings)`; it never edits files.
+///
+/// `unique` values claimed by two nodes and `states` values missing a required field are errors;
+/// `states` values marked `warn` and `inverse` edges without a reciprocal edge are warnings.
+fn graph(
+    files: &BTreeMap<String, String>,
+    contracts: &BTreeMap<String, config_tree::Contract>,
+) -> (Vec<String>, Vec<String>) {
+    let nodes: BTreeMap<&str, (Yaml, &BTreeMap<String, Yaml>)> = files
+        .iter()
+        .filter_map(|(host, text)| {
+            let rules = &contracts.get(host)?.graph;
+            if rules.is_empty() {
+                return None;
+            }
+            Some((host.as_str(), (markdown::frontmatter(text).ok()?, rules)))
+        })
+        .collect();
+    let known: BTreeSet<&str> = nodes.keys().copied().collect();
+    let mut errors = Vec::new();
+    let mut warnings = Vec::new();
+    let mut claims: BTreeMap<(String, String), BTreeSet<&str>> = BTreeMap::new();
+
+    for (host, (frontmatter, rules)) in &nodes {
+        for (field, rule) in rules.iter() {
+            let values = strings(&frontmatter[field.as_str()]);
+            if rule["unique"].as_bool() == Some(true) {
+                for value in &values {
+                    claims
+                        .entry((field.clone(), value.to_lowercase()))
+                        .or_default()
+                        .insert(host);
+                }
+            }
+
+            for value in &values {
+                let state = &rule["states"][value.as_str()];
+                for required in state["requires"].as_vec().into_iter().flatten() {
+                    let required = required.as_str().unwrap_or_default();
+                    if strings(&frontmatter[required]).is_empty() {
+                        errors.push(format!(
+                            "{host}: {field} is '{value}' but '{required}' is empty"
+                        ));
+                    }
+                }
+                if state["warn"].as_bool() == Some(true) {
+                    warnings.push(format!("{host}: {field} is '{value}'; resolve it"));
+                }
+            }
+
+            if let Some(inverse) = rule["inverse"].as_str() {
+                for value in &values {
+                    let Some(target) = edge_target(host, value, &known) else {
+                        continue;
+                    };
+                    let reciprocal = nodes.get(target.as_str()).is_some_and(|(other, _)| {
+                        strings(&other[inverse]).iter().any(|back| {
+                            edge_target(&target, back, &known).as_deref() == Some(*host)
+                        })
+                    });
+                    if !reciprocal {
+                        warnings.push(format!(
+                            "{host}: {field} -> {target} has no reciprocal '{inverse}' edge"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    for ((field, value), hosts) in claims {
+        if hosts.len() > 1 {
+            let hosts: Vec<_> = hosts.into_iter().collect();
+            errors.push(format!(
+                "{field} value '{value}' is claimed by {}",
+                hosts.join(", ")
+            ));
+        }
+    }
+    (errors, warnings)
+}
+
 /// Reference domain config chosen for drift, with the calendar date of its cached copy.
 struct Reference {
     text: String,
@@ -508,7 +719,7 @@ fn fetch_main(domain: &str) -> Result<Vec<u8>, String> {
         return Err("network disabled in unit tests".into());
     }
 
-    let domain = if domain == "base" { "__base" } else { domain };
+    let domain = distribution::source_dir(domain);
     distribution::domain_source(domain)?.read("config.yaml")
 }
 
@@ -541,14 +752,7 @@ fn raw_yaml(text: &str) -> Result<Yaml, String> {
 
 /// Normalizes the `base`/`__base` alias so cached and local domain names compare equal.
 fn same_domain(left: &str, right: &str) -> bool {
-    let norm = |name: &str| {
-        if name == "__base" {
-            "base".to_string()
-        } else {
-            name.to_string()
-        }
-    };
-    norm(left) == norm(right)
+    distribution::config_name(left) == distribution::config_name(right)
 }
 
 /// Resolves the drift reference from `.cumaru/.cache/config-<date>.yaml` or main (at most once per day), pushing warnings.
@@ -556,6 +760,7 @@ fn reference(
     root: &Path,
     domain: &str,
     today: &str,
+    fresh: bool,
     fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>,
     warnings: &mut Vec<String>,
 ) -> Result<Option<Reference>, String> {
@@ -592,7 +797,8 @@ fn reference(
         same_domain(yaml["domain"].as_str()?, domain).then_some(text)
     };
 
-    if let Some((_, path)) = cached.iter().find(|(date, _)| date == today)
+    if !fresh
+        && let Some((_, path)) = cached.iter().find(|(date, _)| date == today)
         && let Some(text) = matching(path)
     {
         return Ok(Some(Reference {
@@ -601,22 +807,33 @@ fn reference(
         }));
     }
 
-    match fetch(domain).and_then(|bytes| String::from_utf8(bytes).map_err(|e| e.to_string())) {
+    // One failed attempt per day: a current marker skips the network until tomorrow (issue 166).
+    let marker = cache.join(format!("failed-{today}"));
+    let fetched = if !fresh && marker.is_file() && !paths::is_symlink(&marker) {
+        Err(
+            "an earlier attempt today failed; retrying tomorrow, or delete the failed-* marker"
+                .to_string(),
+        )
+    } else {
+        let fetched =
+            fetch(domain).and_then(|bytes| String::from_utf8(bytes).map_err(|e| e.to_string()));
+        remember_failure(&cache, today, fetched.is_err());
+        fetched
+    };
+
+    match fetched {
         Ok(text) => {
-            raw_yaml(&text)?;
-            fs::create_dir_all(&cache).map_err(|e| format!("cannot create .cumaru/.cache: {e}"))?;
-            if let Some(project) = root.parent() {
-                crate::vectors::ignore(project)?;
+            if let Err(error) = raw_yaml(&text) {
+                warnings.push(format!(
+                    "domain '{domain}' reference config from GitHub main is not YAML ({error}); drift was not checked, schema validation only"
+                ));
+                return Ok(None);
             }
-
-            let target = cache.join(format!("config-{today}.yaml"));
-            let temp = cache.join(format!(".config-{today}.yaml.tmp"));
-            fs::write(&temp, &text).map_err(|e| format!("cannot write config cache: {e}"))?;
-            fs::rename(&temp, &target).map_err(|e| format!("cannot write config cache: {e}"))?;
-
-            for (_, path) in cached.iter().filter(|(_, path)| *path != target) {
-                fs::remove_file(path)
-                    .map_err(|e| format!("cannot remove old config cache: {e}"))?;
+            // Persisting is best effort: the downloaded text is still compared (issue 165).
+            if let Err(error) = persist(root, &cache, today, &text, &cached) {
+                warnings.push(format!(
+                    "cannot cache the drift reference ({error}); compared against the downloaded copy"
+                ));
             }
 
             Ok(Some(Reference {
@@ -644,6 +861,57 @@ fn reference(
     }
 }
 
+/// Records or clears today's failed-fetch marker and drops older markers; best effort, never fatal.
+fn remember_failure(cache: &Path, today: &str, failed: bool) {
+    if paths::is_symlink(cache) {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(cache) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("failed-") && (name != format!("failed-{today}") || !failed) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+    if failed && fs::create_dir_all(cache).is_ok() {
+        let _ = fs::write(cache.join(format!("failed-{today}")), "");
+    }
+}
+
+/// Writes today's reference atomically under a per-process temporary name, then drops older dated copies.
+fn persist(
+    root: &Path,
+    cache: &Path,
+    today: &str,
+    text: &str,
+    cached: &[(String, std::path::PathBuf)],
+) -> Result<(), String> {
+    fs::create_dir_all(cache).map_err(|e| format!("cannot create .cumaru/.cache: {e}"))?;
+    if let Some(project) = root.parent() {
+        crate::vectors::ignore(project)?;
+    }
+
+    let target = cache.join(format!("config-{today}.yaml"));
+    let temp = cache.join(format!(".config-{today}.{}.yaml.tmp", std::process::id()));
+    let written = fs::write(&temp, text).and_then(|_| fs::rename(&temp, &target));
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("cannot write config cache: {error}"));
+    }
+
+    // A concurrent doctor may already have removed an older copy.
+    for (_, path) in cached.iter().filter(|(_, path)| *path != target) {
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("cannot remove old config cache: {error}"));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// Compares local config with the domain config on GitHub main, cached daily under `.cumaru/.cache/`.
 /// Returns whether the issues are blocking: only a reference newer than this binary supports is.
 fn drift(
@@ -651,11 +919,12 @@ fn drift(
     text: &str,
     local: &Yaml,
     today: &str,
+    fresh: bool,
     fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<(bool, Vec<String>), String> {
     let domain = local["domain"].as_str().unwrap_or_default();
     let mut issues = Vec::new();
-    let Some(reference) = reference(root, domain, today, fetch, &mut issues)? else {
+    let Some(reference) = reference(root, domain, today, fresh, fetch, &mut issues)? else {
         return Ok((false, issues));
     };
     let raw = raw_yaml(&reference.text)?;
@@ -671,7 +940,20 @@ fn drift(
             )],
         ));
     }
-    let source = config::parse(&reference.text)?;
+    // A reference this binary cannot validate or reconcile is a warning, never a failed doctor (issue 162).
+    let unusable = |cause: String| {
+        format!(
+            "domain '{domain}' reference config on main (cached .cumaru/.cache/config-{}.yaml) cannot be used by this binary, so drift was not checked: {cause}. If main is newer, run cumaru upgrade; to align the local config, offer cumaru update config and edit only with the user's approval",
+            reference.date
+        )
+    };
+    let source = match config::parse(&reference.text) {
+        Ok(source) => source,
+        Err(error) => {
+            issues.push(unusable(error.replace('\n', " ")));
+            return Ok((false, issues));
+        }
+    };
 
     for key in ["framework", "adopter"] {
         let local_list = local["meta"]["context"][key]
@@ -692,8 +974,15 @@ fn drift(
         }
     }
 
-    let (candidate, removed) = config::reconcile(text, &source)?;
-    let candidate = config::parse(&candidate)?;
+    let reconciled = config::reconcile(text, &source)
+        .and_then(|(candidate, removed)| Ok((config::parse(&candidate)?, removed)));
+    let (candidate, removed) = match reconciled {
+        Ok(pair) => pair,
+        Err(error) => {
+            issues.push(unusable(error.replace('\n', " ")));
+            return Ok((false, issues));
+        }
+    };
     if config::yaml_to_json(&candidate)? == config::yaml_to_json(local)? && removed.is_empty() {
         return Ok((false, issues));
     }
@@ -704,7 +993,8 @@ fn drift(
         &mut issues,
     );
     issues.push(format!(
-        "reference: domains/{domain}/config.yaml on GitHub main, cached .cumaru/.cache/config-{}.yaml; review with cumaru update config",
+        "reference: domains/{}/config.yaml on GitHub main, cached .cumaru/.cache/config-{}.yaml; review with cumaru update config",
+        distribution::source_dir(domain),
         reference.date
     ));
     Ok((false, issues))
@@ -742,17 +1032,13 @@ fn review_properties(
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     struct Fixture(PathBuf);
 
     impl Fixture {
         /// Creates a custom v9 adopter with safe indexes, a required tag, and complete native instructions.
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let project =
                 std::env::temp_dir().join(format!("cumaru-doctor-{}-{nonce}", std::process::id()));
             fs::create_dir_all(project.join(".cumaru/area")).unwrap();
@@ -768,16 +1054,27 @@ mod tests {
             ] {
                 fs::write(project.join(".cumaru").join(host), text).unwrap();
             }
+            let discipline = text.replace("targets: [platform]", "strictness: 10/10");
+            fs::write(
+                project.join(".cumaru/disciplines/cumaru-first.md"),
+                &discipline,
+            )
+            .unwrap();
             fs::write(
                 project.join(".cumaru/area/one.md"),
                 text.replace("targets: [platform]", "status: active")
                     + "\n<!-- cumaru:reference -->\n<!-- /cumaru:reference -->\n",
             )
             .unwrap();
-            let files = ["index.md", "domain.md", "disciplines/index.md"]
-                .into_iter()
-                .map(|host| (host.into(), text.as_bytes().to_vec()))
-                .collect();
+            let mut files: BTreeMap<String, Vec<u8>> =
+                ["index.md", "domain.md", "disciplines/index.md"]
+                    .into_iter()
+                    .map(|host| (host.into(), text.as_bytes().to_vec()))
+                    .collect();
+            files.insert(
+                "disciplines/cumaru-first.md".into(),
+                discipline.into_bytes(),
+            );
             fs::write(
                 project.join("AGENTS.md"),
                 adapter::markdown(Adapter::Codex, None, &files).unwrap(),
@@ -802,7 +1099,12 @@ mod tests {
                             .unwrap()
                             .map(|entry| entry.unwrap().path()),
                     );
-                } else if !paths::is_symlink(&path) {
+                } else if !paths::is_symlink(&path)
+                    // The offline failed-fetch marker is expected doctor cache state (issue 166).
+                    && !path
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with("failed-"))
+                {
                     files.insert(
                         path.strip_prefix(&self.0).unwrap().into(),
                         fs::read(path).unwrap(),
@@ -906,13 +1208,16 @@ mod tests {
                     "a: {skill: cumaru-test}",
                     "a: {skill: cumaru-test, needs: [b]}",
                 ),
-                "cycle",
+                "workflow 'delivery': dependency cycle",
             ),
             (
                 graph.replace("needs: [a]", "needs: [missing]"),
-                "dependency",
+                "step 'b': invalid dependency 'missing'",
             ),
-            (graph.replace("cumaru-test", "cumaru-absent"), "unavailable"),
+            (
+                graph.replace("cumaru-test", "cumaru-absent"),
+                "step 'a': unavailable installed skill",
+            ),
         ] {
             let config = config::parse(&(base.clone() + &graph)).unwrap();
             assert!(
@@ -935,7 +1240,7 @@ mod tests {
 
         let local = config::parse(text).unwrap();
         assert!(
-            drift(&root, text, &local, "2026-01-02", &offline)
+            drift(&root, text, &local, "2026-01-02", false, &offline)
                 .unwrap()
                 .1
                 .is_empty()
@@ -943,10 +1248,17 @@ mod tests {
 
         let changed_text = text.replace("depends-on: {optional: true}", "");
         let changed = config::parse(&changed_text).unwrap();
-        let issues = drift(&root, &changed_text, &changed, "2026-01-02", &offline)
-            .unwrap()
-            .1
-            .join("\n");
+        let issues = drift(
+            &root,
+            &changed_text,
+            &changed,
+            "2026-01-02",
+            false,
+            &offline,
+        )
+        .unwrap()
+        .1
+        .join("\n");
         assert!(issues.contains("/root/frontmatter/depends-on"), "{issues}");
         assert!(issues.contains("config-2026-01-02.yaml"), "{issues}");
 
@@ -959,6 +1271,7 @@ mod tests {
                 &text,
                 &config::parse(&text).unwrap(),
                 "2026-01-02",
+                false,
                 &offline
             )
             .unwrap()
@@ -986,7 +1299,7 @@ mod tests {
         fs::create_dir_all(root.join(".cache")).unwrap();
         fs::write(root.join(".cache/config-2026-01-01.yaml"), text).unwrap();
         assert!(
-            drift(&root, text, &local, "2026-01-02", &online)
+            drift(&root, text, &local, "2026-01-02", false, &online)
                 .unwrap()
                 .1
                 .is_empty()
@@ -1001,14 +1314,14 @@ mod tests {
         );
 
         assert!(
-            drift(&root, text, &local, "2026-01-02", &online)
+            drift(&root, text, &local, "2026-01-02", false, &online)
                 .unwrap()
                 .1
                 .is_empty()
         );
         assert_eq!(calls.get(), 1);
 
-        let stale = drift(&root, text, &local, "2026-01-03", &offline)
+        let stale = drift(&root, text, &local, "2026-01-03", false, &offline)
             .unwrap()
             .1
             .join("\n");
@@ -1022,12 +1335,16 @@ mod tests {
             text.replace("domain: base", "domain: focus"),
         )
         .unwrap();
-        drift(&root, text, &local, "2026-01-03", &online).unwrap().1;
+        assert!(root.join(".cache/failed-2026-01-03").is_file());
+        drift(&root, text, &local, "2026-01-03", false, &online).unwrap();
+        assert_eq!(calls.get(), 1, "a failed attempt today skips the network");
+        fs::remove_file(root.join(".cache/failed-2026-01-03")).unwrap();
+        drift(&root, text, &local, "2026-01-03", false, &online).unwrap();
         assert_eq!(calls.get(), 2);
         assert!(!root.join(".cache/config-2026-01-02.yaml").exists());
 
         fs::remove_dir_all(root.join(".cache")).unwrap();
-        let none = drift(&root, text, &local, "2026-01-04", &offline)
+        let none = drift(&root, text, &local, "2026-01-04", false, &offline)
             .unwrap()
             .1
             .join("\n");
@@ -1036,14 +1353,18 @@ mod tests {
         let newer = |_: &str| -> Result<Vec<u8>, String> {
             Ok(text.replace("version: 9", "version: 10").into_bytes())
         };
-        let (blocking, issues) = drift(&root, text, &local, "2026-01-05", &newer).unwrap();
+        let (blocking, issues) = drift(&root, text, &local, "2026-01-05", false, &newer).unwrap();
         let issue = issues.join("\n");
         assert!(blocking, "{issue}");
         assert!(
             issue.contains("run cumaru upgrade, then cumaru migrate"),
             "{issue}"
         );
-        assert!(!drift(&root, text, &local, "2026-01-06", &online).unwrap().0);
+        assert!(
+            !drift(&root, text, &local, "2026-01-06", false, &online)
+                .unwrap()
+                .0
+        );
 
         let removed = text.replace("framework: [domain.md, index.md,", "framework: [domain.md,");
         let issues = drift(
@@ -1051,6 +1372,7 @@ mod tests {
             &removed,
             &config::parse(&removed).unwrap(),
             "2026-01-06",
+            false,
             &online,
         )
         .unwrap()
@@ -1069,7 +1391,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            drift(&root, text, &local, "2026-01-07", &online)
+            drift(&root, text, &local, "2026-01-07", false, &online)
                 .unwrap_err()
                 .contains("symlink")
         );

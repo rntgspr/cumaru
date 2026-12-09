@@ -26,6 +26,10 @@ doctor` after every mutation.
    when new research is needed, without requiring a study for every concept.
 4. Validate with cumaru tree concepts --rows and cumaru doctor.
 
+A user approving a direction before selection is recorded as a dated direction
+decision under Selection criteria; status stays considering and nothing is
+promoted.
+
 ## Select
 
 1. Compare alternatives against user outcome, evidence, implementation cost,

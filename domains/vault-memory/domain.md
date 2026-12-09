@@ -103,7 +103,11 @@ Several sources describing one organization must converge on one node per fact.
   `last_update`, which dates the edit. Superseded facts keep their dates and
   stay in the graph.
 
-These values are conventions; `cumaru doctor` checks field presence only.
+`cumaru doctor` checks these rules deterministically from the `memories`
+field rules in `config.yaml` and only reports: an alias claimed by two nodes or
+a `superseded` node without `superseded-by` is an error; a `disputed` node and a
+`contradicts`, `similar-to`, or `supersedes` / `superseded-by` edge present on
+one side only are warnings. It never edits a node or resolves a conflict.
 
 ## Roles
 

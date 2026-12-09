@@ -40,6 +40,31 @@ if ! HTTP_STATUS="$(curl -fsSL "$URL" -o "$TMP_DIR/cumaru" -w '%{http_code}' 2> 
   fi
   exit 1
 fi
+
+# Verify the asset against its single release checksum entry before executing it.
+ASSET="cumaru-$TARGET"
+if ! curl -fsSL "$REPO/releases/download/$VERSION/SHA256SUMS" -o "$TMP_DIR/SHA256SUMS" 2> "$TMP_DIR/download-error"; then
+  echo "cumaru install: failed to download SHA256SUMS for version $VERSION" >&2
+  cat "$TMP_DIR/download-error" >&2
+  exit 1
+fi
+EXPECTED="$(awk -v asset="$ASSET" '$2 == asset || $2 == "*" asset { print $1 }' "$TMP_DIR/SHA256SUMS")"
+if [[ ! "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "cumaru install: SHA256SUMS has no single valid entry for $ASSET" >&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TMP_DIR/cumaru" | awk '{ print $1 }')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "$TMP_DIR/cumaru" | awk '{ print $1 }')"
+else
+  echo "cumaru install: no SHA-256 tool (sha256sum or shasum) is available" >&2
+  exit 1
+fi
+if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+  echo "cumaru install: checksum mismatch for $ASSET" >&2
+  exit 1
+fi
 chmod 755 "$TMP_DIR/cumaru"
 
 if [[ "$("$TMP_DIR/cumaru" --version)" != "cumaru $VERSION" ]]; then

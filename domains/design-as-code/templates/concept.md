@@ -32,6 +32,10 @@ requirements into `intake/<KEY>.md` through `cumaru-intake` and link its
 criterion IDs here. This section records selection rationale, not a duplicate
 delivery acceptance contract. Unresolved requirements block promotion.
 
+A user may approve a direction before promotion. Record it here as a dated
+direction decision naming who approved what; it keeps status `considering`,
+promotes nothing, and copies no requirement into specs or a brief.
+
 ## Prototype and source links
 
 Identify source and prototype/frame revisions. Describe the intended behavior

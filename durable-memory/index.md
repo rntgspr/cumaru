@@ -18,7 +18,8 @@ selected files' byte sizes. A context emitter must resolve and validate the
 whole set first, then report the selected file count and total byte count. If a
 mandatory file is missing or the total exceeds the budget, it must diagnose the
 complete-set failure and emit none of the selected file bodies; truncation and
-partial context are forbidden.
+partial context are forbidden. The emitter is `.codex/hooks/load-context.sh`
+(the Claude hook wraps it), and both adapters receive byte-identical payloads.
 
 Specifications are current reference material selected on demand from the
 catalog below. Review issues, todo records, working notes, templates, and Git
@@ -65,6 +66,7 @@ mandatory framework order.
 
 - [Developer guide](../HOW_TO_DEV.md) — source checkout, architecture, local build, and verification.
 - [Plans](plans/index.md) — active implementation plans, loaded on demand.
+- [Exploring](exploring/index.md) — uncommitted ideas, promoted to plans or issues or dropped.
 - [Advisor mode](advisor_mode.md) — collaboration behavior.
 - [Spec template](_spec_template.md) — canonical specification structure.
 - [Issues](issues/index.md) — open issues only; completed records are absorbed into `specs/` and removed.

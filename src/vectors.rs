@@ -22,8 +22,13 @@ use crate::models::{Encoder, Lines};
 /// On-disk schema version; bump it whenever `Stored` changes shape or meaning.
 const FORMAT: u32 = 1;
 
-/// The `.gitignore` entry that keeps the cache out of version control by default.
+/// The default `.gitignore` entry that keeps the cache out of version control.
 const IGNORE: &str = ".cumaru/.cache/";
+
+/// The `.gitignore` entry for the resolved tree; equals `IGNORE` when the selector is unset.
+fn ignore_entry() -> String {
+    crate::config::relocate(IGNORE)
+}
 
 /// Explains the ignore entry so an adopter can opt into versioning the cache.
 const IGNORE_COMMENT: &str =
@@ -197,13 +202,14 @@ impl Cache {
 fn display(path: &Path, root: &Path) -> String {
     let rel = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
 
-    format!(".cumaru/{rel}/")
+    format!("{}{rel}/", crate::config::dir_prefix())
 }
 
 /// Appends the commented cache entry to the project `.gitignore` unless a line already mentions it, active or commented.
 pub(crate) fn ignore(project: &Path) -> Result<(), String> {
     let path = project.join(".gitignore");
     let existing = fs::read_to_string(&path).unwrap_or_default();
+    let entry_line = ignore_entry();
 
     let mentioned = existing.lines().any(|line| {
         let entry = line
@@ -211,7 +217,7 @@ pub(crate) fn ignore(project: &Path) -> Result<(), String> {
             .trim_start_matches('#')
             .trim()
             .trim_start_matches('/');
-        entry == IGNORE || entry == IGNORE.trim_end_matches('/')
+        entry == entry_line || entry == entry_line.trim_end_matches('/')
     });
     if mentioned {
         return Ok(());
@@ -224,7 +230,7 @@ pub(crate) fn ignore(project: &Path) -> Result<(), String> {
     };
     fs::write(
         &path,
-        format!("{existing}{separator}{IGNORE_COMMENT}\n{IGNORE}\n"),
+        format!("{existing}{separator}{IGNORE_COMMENT}\n{entry_line}\n"),
     )
     .map_err(|e| format!("cannot update .gitignore: {e}"))
 }
@@ -232,14 +238,10 @@ pub(crate) fn ignore(project: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     /// Creates a disposable project directory for one test.
     fn project(label: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let base = std::env::temp_dir().join(format!(
             "cumaru-vectors-{label}-{}-{nonce}",
             std::process::id()

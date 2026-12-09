@@ -45,9 +45,9 @@ domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,foc
 4. A domain author declares a pillar whose entries are directories with an
    entry selector, never with a wildcard child file key that also matches the
    entry's own `index.md`, because the resolver keeps every entry `index.md`
-   under `rules.index_md` and `rules.pillar_index` alone. Rejecting such a
-   wildcard with leaf `tags` at source validation has no native owner yet
-   ([issue 172](../issues/issue_172.md)). A domain that expects the adopter to name real
+   under `rules.index_md` and `rules.pillar_index` alone. Install and update reject such a
+   wildcard with leaf `tags` at source validation
+   ([configuration](configuration.md) invariant 9). A domain that expects the adopter to name real
    entries ships the pillar with no child key, as `focus` does for `outcomes`:
    the adopter then adds keys, which is additive and reports no drift, instead
    of replacing a shipped key. Replacing one is also accepted when the new keys
@@ -144,8 +144,9 @@ domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,foc
     search-before-write in `cumaru-distill`, `aliases` and `type: term`
     nodes, `status`, `authority` ranked by the adopter-owned `authority` tag,
     `valid-from` / `valid-until`, and span-level `derived-from` from bulk
-    capture. Doctor checks field presence only; graph-integrity checks are
-    tracked by [issue 177](../issues/issue_177.md).
+    capture. Doctor checks the `memories` graph rules declared in its config
+    (alias uniqueness, superseded successor, disputed, edge reciprocity;
+    [doctor](doctor.md) invariant 3).
 
 ## Inputs and ownership
 

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use clap::{Args, ValueEnum};
 
-use crate::config::CUMARU_DIR;
+use crate::config::cumaru_dir;
 use crate::paths::{file_name, is_symlink, normalize_target};
 use crate::text::shell_quote;
 
@@ -59,7 +59,7 @@ enum Kind {
 
 /// Runs `cumaru fs` against the project's `.cumaru/` and maps the outcome to the documented exit codes.
 pub fn run(args: FsArgs) -> ExitCode {
-    match execute(&args, Path::new(CUMARU_DIR)) {
+    match execute(&args, Path::new(cumaru_dir())) {
         Ok(message) => {
             let _ = writeln!(io::stdout().lock(), "{message}");
             ExitCode::SUCCESS
@@ -418,7 +418,6 @@ fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     /// Isolated project mirroring `tests/fixtures/fs`, plus a sibling directory outside `.cumaru/`.
     struct Fixture(PathBuf);
@@ -426,10 +425,7 @@ mod tests {
     impl Fixture {
         /// Creates `.cumaru/plans/item/{index,note}.md`, an `archive` pillar, and an `outside` directory.
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
+            let nonce = crate::paths::nonce();
             let base = std::env::temp_dir().join(format!(
                 "cumaru-fs-{}-{nonce}-{:?}",
                 std::process::id(),

@@ -36,7 +36,14 @@ cumaru doctor [--quiet]
 3. For every resolved Markdown host, doctor checks required frontmatter fields,
    declared `targets` against domain metadata, configured H1 rules, balanced
    marker syntax, and required tag names. An empty frontmatter field object
-   requires presence; `optional: true` removes that presence requirement.
+   requires presence; `optional: true` removes that presence requirement; a
+   declared `values` set rejects any other present value. Non-template leaves
+   whose frontmatter keeps a template placeholder (`Replace with ...` or
+   `<...>`) warn under stale work markers.
+   When any field declares graph rules (`unique`, `inverse`, `states`,
+   [configuration](configuration.md) invariant 4), doctor adds a blocking
+   `Graph integrity` check and a warning-only `Graph review` check; it only
+   reports, never edits nodes or delegates remediation (issue 177).
 4. Tags are arrays of marker names. Doctor does not validate tag-body formats
    or EARS/Gherkin prose through config.
 5. Invalid optional workflow graphs or workflow skills absent from an
@@ -46,7 +53,10 @@ cumaru doctor [--quiet]
    metadata, balanced and unknown/nested markers, stale work markers, RAW
    blocks, retained file references, external tools, adapter instructions,
    absent `meta.context` paths (a warning; `context` skips them silently), and
-   configuration drift. Checks never edit adopter files.
+   configuration drift. Checks never edit adopter files. The discipline check
+   requires `disciplines/cumaru-first.md` and every backticked
+   `disciplines/*.md` path in the installed `domain.md`; each missing path is an
+   error, while undeclared adopter disciplines stay valid.
 7. The single side effect is opt-in and runs after the checks: when the report
    passes and `meta.doctor.after.warm` is `true`
    ([configuration](configuration.md)), doctor warms only the `adopter`
@@ -57,11 +67,18 @@ cumaru doctor [--quiet]
    a failure. Warm progress goes to stderr; the report on stdout is unchanged.
 8. Drift compares against the domain `config.yaml` on GitHub main, read at most
    once per UTC calendar day and written to `.cumaru/.cache/config-<date>.yaml`
-   (atomic, symlinks refused, older files deleted). Offline it uses a stale
+   (atomic per-process temporary file, symlinks refused, older files deleted;
+   any other write, rename, removal, or `.gitignore` failure is a warning and the
+   downloaded text is still compared, issue 165). A failed fetch leaves
+   `failed-<date>` so the rest of that day makes no request; the update
+   postcheck reuses the main config fetched by that update run (issue 166).
+   Update content never comes from this cache. Offline it uses a stale
    matching file with a dated warning, or degrades to schema-only validation
    with a non-failing warning. A newer reference `version` turns the drift
    check into an error after every other check is reported (exit 1), directing
-   `cumaru upgrade`, then `cumaru migrate`; it is the only blocking drift outcome. Resolution order is canonical in
+   `cumaru upgrade`, then `cumaru migrate`; it is the only blocking drift outcome.
+   A same-version reference the embedded schema rejects or cannot reconcile is
+   a non-failing warning (issue 162); installed-config errors still fail. Resolution order is canonical in
    [the public doctor doc](../../docs/doctor.md#configuration-drift-reference).
 
 ## Inputs and ownership
@@ -94,6 +111,7 @@ also receive the main-HEAD source-default drift comparison.
 | [`../../src/references.rs`](../../src/references.rs) | Retained reference rows and the source-file rule. |
 | [`../../src/adapter.rs`](../../src/adapter.rs) | Expected instruction sets for discovery. |
 | [`../../tests/native/lifecycle_spec.sh`](../../tests/native/lifecycle_spec.sh) | Warm opt-in, daily reference cache, offline drift, and update postchecks. |
+| [`../../tests/native/doctor_spec.sh`](../../tests/native/doctor_spec.sh) | Newer-version reference blocks; same-version unusable reference warns while installed-config errors still fail. |
 
 Remaining legacy doctor and tree-resolution scenarios are tracked in the
 [native regression inventory](../../tests/native/README.md).

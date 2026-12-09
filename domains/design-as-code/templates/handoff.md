@@ -36,6 +36,10 @@ Use the task's verification contract; retain criterion IDs rather than copying
 requirements. Report observed results, commands/manual checks, and untested
 cases. Missing evidence is not a pass. Explain inapplicable dimensions.
 
+Name the verification level in Method. Source and deterministic checks,
+rendered inspection, interaction checks, and independent review each establish
+a different fact; a lower level never stands in for a higher one.
+
 | Criterion | Artifact / revision / state / viewport | Method | Observed result / evidence | Gaps |
 |---|---|---|---|---|
 | <AC-1> | <inspected scope> | <check> | <pass/fail and evidence link> | <missing checks or none> |

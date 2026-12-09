@@ -49,7 +49,12 @@ cargo run --manifest-path Cargo.toml -- tag get|set [<file>] <tag> [<content>]
 cargo run --manifest-path Cargo.toml -- tag all [--body]
 cargo run --manifest-path Cargo.toml -- upgrade [--check]
 src/build.sh
-curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh | bash
+(
+  installer="$(mktemp)" || exit
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh -o "$installer" &&
+    bash "$installer"
+) && cumaru --version && cumaru help
 /usr/local/bin/cumaru
 ~/.config/cumaru.json
 ```
@@ -172,7 +177,9 @@ command guides under `docs/` describe the native contract.
 11. Binary assets are `cumaru-<target>` under
     `https://github.com/rntgspr/cumaru/releases/download/<version>/`.
     Supported targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`,
-    `aarch64-unknown-linux-musl`, and `x86_64-unknown-linux-musl`.
+    `aarch64-unknown-linux-musl`, and `x86_64-unknown-linux-musl`. Releases
+    after 0.15.6 also publish `cumaru-aarch64-unknown-linux-musl-fp16`; the
+    installer keeps selecting the unsuffixed baseline.
     The installer detects OS/architecture, downloads only the executable with
     cURL, verifies `--version` equals `cumaru <version>`, then publishes it to
     `/usr/local/bin/cumaru` with mode 755, using sudo only for destination writes
@@ -366,7 +373,7 @@ Cross-filesystem moves are not emulated; `rename` failures are reported.
 | `src/commands/help.rs` | Local Clap help and read-only pinned-main domain discovery, title rendering, and their unit tests. |
 | `src/commands/upgrade.rs` | Upgrade arguments, coordination, release comparison, and result presentation. |
 | `src/release.rs` | Shared build-time `VERSION`, plain numeric release parsing/selection, and their unit tests. |
-| `src/distribution.rs` | Official repository access, binary release-tag resolution, main-HEAD domain inventories/downloads, and binary installer execution. |
+| `src/distribution.rs` | Official repository access, binary release-tag resolution, main-HEAD domain inventories/downloads, the single `base`/`__base` alias (`source_dir`, `config_name`, issue 170), and binary installer execution. |
 | `src/install.sh` | Platform asset download, binary verification, global executable publication, and per-user version JSON. |
 | `src/commands/tree.rs` | CLI coordination, tree-specific entry parsing, index/summary rules, diagnostics, and output. |
 | `src/commands/map.rs` | Exact-file or recursive heading projection, diagnostics, and TSV/Markdown output. |
@@ -384,7 +391,7 @@ Cross-filesystem moves are not emulated; `rename` failures are reported.
 | `src/adapter.rs` | Adapter paths, ordered instructions, and preservation-aware JSON hook/instruction merges. |
 | `src/artifacts.rs` | Shared update/uninstall file snapshots, owned namespace inventories and cleanup planning, exact native merges, and direct publication. |
 | `src/tags.rs` | Balanced marker parsing, body extraction, duplicate consolidation, and validated replacement. |
-| `src/config_tree.rs` | V9 selector resolution, effective host frontmatter/tag contracts, remote initial-install selection, logical-to-physical directory lookup, and legacy v8 tag declarations. |
+| `src/config_tree.rs` | V9 selector resolution, effective host frontmatter/tag contracts, remote initial-install selection, and logical-to-physical directory lookup. |
 | `src/walk.rs` | Reusable contained traversal, file filters, path callbacks, deduplication, and filesystem diagnostics. |
 | `src/config.rs` | `CUMARU_DIR`, `CONFIG_FILE`, `load`, private `validate`, and private `yaml_to_json`. |
 | `src/paths.rs` | Normalization, shared `validate_target_syntax` and exact `resolve_target`, symlink checks, containment, and file names; tree alone converts resolved files to their parent. |
@@ -1027,15 +1034,19 @@ Changing this repository never updates the tap.
 
 1. The formula selects the asset for macOS ARM64/Intel and Linux ARM64/Intel and
    declares MIT. Linux declares cURL and Git; macOS supplies both.
-2. Linux ARM64 installation refuses CPUs that do not report both `fphp` and
-   `asimdhp`, matching the asset's FP16 requirement.
+2. For releases up to 0.15.6, Linux ARM64 installation refuses CPUs that do not
+   report both `fphp` and `asimdhp`, matching the asset's FP16 requirement.
+   For later releases, the formula installs `-fp16` only when every
+   `/proc/cpuinfo` `Features` line reports both flags. Otherwise, including
+   unreadable or empty detection, it installs the baseline and refuses nothing.
 3. The executable lives in `libexec`; the `bin` launcher rejects bare
    `cumaru upgrade` so the global installer never replaces a brew-managed binary.
    `upgrade --check` stays read-only; brew owns upgrade and removal.
 4. Installation and removal never download models, run the global installer, or
    touch `~/.cumaru`, `~/.config/cumaru.json`, or adopter projects.
-5. A formula bump follows a complete published release: all four URLs and
-   checksums change together and must match the release `SHA256SUMS`.
+5. A formula bump follows a complete published release: every asset URL and
+   checksum (four up to 0.15.6, five after) changes together and must match the
+   release `SHA256SUMS`.
 
 The 0.10.7 formula was published on 2026-10-22 (tap commit `e24f769`) after
 `brew style` and `brew audit --strict` passed. Actual install, `brew test`, and audit evidence exists only
@@ -1052,8 +1063,17 @@ no ELF interpreter. Only a successful complete matrix publishes the four assets
 and `SHA256SUMS` through a draft release. Checkout and artifact actions declare
 Node.js 24. Actual publication evidence is recorded after the workflow completes.
 Manual dispatch can rebuild an existing numeric tag using the current workflow.
-Linux ARM64 builds enable `+fp16` for the locked GEMM assembly and require a CPU
-with FP16 instruction support; this asset is not an ARMv8.0 baseline binary.
+Releases after 0.15.6 build Linux ARM64 twice on the ARM runner and publish five
+assets. The unsuffixed `cumaru-aarch64-unknown-linux-musl` is an ARMv8.0
+baseline built without `+fp16`; gemm-f16 keeps its FP16 kernels behind
+`is_aarch64_feature_detected!`. `cumaru-aarch64-unknown-linux-musl-fp16` is built
+with `-C target-feature=+fp16` and requires `fphp` and `asimdhp`. Before
+packaging, the baseline must pass `scripts/check-arm64-baseline.sh` under qemu
+emulating a Cortex-A53: the script first proves the emulator traps an FP16
+instruction, then runs version, help and context ranking. That run is
+simulation evidence only. Releases up to 0.15.6 publish only the FP16 build
+under the unsuffixed name. Package managers that pick between the two assets
+must default to the baseline whenever CPU detection is missing or unknown.
 
 `src/build.sh` resolves its own manifest path, builds with `--release --locked`
 from any working directory, and preserves incremental artifacts. The native

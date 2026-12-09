@@ -183,12 +183,7 @@ boundary before cleanup.
 | [`tests/native/fs_spec.sh`](../../tests/native/fs_spec.sh) | Fs verbs, containment, shape, and protected removals. |
 | [`tests/native/navigation_spec.sh`](../../tests/native/navigation_spec.sh) | Durable-pillar candidate discovery. |
 | `src/commands/doctor.rs` unit tests | Resulting tree contracts and semantic reference checks. |
-| `tests/spec/contracts/documented_contracts_spec.sh` | Completion/evidence blockers, recovery ordering, canonical role routing, and retired-ledger prose contracts; not selected by `tests/run.sh` (see the [native regression inventory](../../tests/native/README.md)). |
-
-## Known gaps
-
-The written absorb contracts in `documented_contracts_spec.sh` have no selected
-native process suite; issue 139 tracks the port.
+| `tests/spec/contracts/documented_contracts_spec.sh` | Completion/evidence blockers, recovery ordering, canonical role routing, and retired-ledger prose contracts; selected by `tests/run.sh`. |
 
 ## Verification
 

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use clap::Args;
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::config::{CONFIG_FILE, CUMARU_DIR};
+use crate::config::{CONFIG_FILE, cumaru_dir};
 use crate::distribution;
 use crate::markdown::strip_frontmatter;
 use crate::paths::is_symlink;
@@ -63,7 +63,7 @@ pub fn run(args: MigrateArgs) -> ExitCode {
         return ExitCode::from(2);
     }
 
-    match execute(Path::new(CUMARU_DIR)) {
+    match execute(Path::new(cumaru_dir())) {
         Ok(document) => {
             let _ = io::stdout().lock().write_all(document.as_bytes());
             ExitCode::SUCCESS
@@ -143,11 +143,7 @@ fn domain_from_config(text: &str, name: &str) -> Result<String, String> {
         ));
     }
 
-    Ok(if domain == "base" {
-        BASE_DOMAIN.into()
-    } else {
-        domain.clone()
-    })
+    Ok(crate::distribution::source_dir(domain).to_string())
 }
 
 /// Decodes a source document as UTF-8 text.
@@ -202,21 +198,17 @@ fn push_lines<'a>(out: &mut String, lines: impl Iterator<Item = &'a str>) {
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     const BASE: &str = "---\nrelease: 2026-08-01\n---\n\n## 1. Preflight\n\n## 3. Discover\n\n<!-- cumaru:migration-domain-extension -->\n\n\n## 4. Convert\n";
 
     /// Creates an empty disposable `.cumaru/` directory unique to this test run.
     fn fixture(label: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        let nonce = crate::paths::nonce();
         let base = std::env::temp_dir().join(format!(
             "cumaru-migrate-{label}-{}-{nonce}",
             std::process::id()
         ));
-        fs::create_dir_all(base.join(CUMARU_DIR)).unwrap();
+        fs::create_dir_all(base.join(cumaru_dir())).unwrap();
 
         base
     }
@@ -297,7 +289,7 @@ mod tests {
     #[test]
     fn selects_current_then_legacy_config() {
         let base = fixture("select");
-        let cumaru = base.join(CUMARU_DIR);
+        let cumaru = base.join(cumaru_dir());
 
         fs::write(
             cumaru.join(LEGACY_CONFIG_FILE),
@@ -316,7 +308,7 @@ mod tests {
     #[test]
     fn requires_regular_installed_config() {
         let base = fixture("missing");
-        let cumaru = base.join(CUMARU_DIR);
+        let cumaru = base.join(cumaru_dir());
 
         let missing = execute(&cumaru).unwrap_err();
         assert!(

@@ -60,12 +60,15 @@ macOS or Linux and ARM64 or x86_64, installs `cumaru` in `/usr/local/bin`, and
 may request sudo for that destination.
 
 Download the compiled assets from [GitHub Releases](https://github.com/rntgspr/cumaru/releases),
-or use the installer below. Linux ARM64 requires FP16 CPU instruction support.
+or use the installer below. Releases after 0.15.6 ship a baseline Linux ARM64 asset that needs no FP16; releases up to 0.15.6 require FP16 CPU instruction support.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh | bash
-cumaru --version
-cumaru help
+(
+  installer="$(mktemp)" || exit
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/rntgspr/cumaru/main/src/install.sh -o "$installer" &&
+    bash "$installer"
+) && cumaru --version && cumaru help
 ```
 
 With Homebrew on macOS or Linux, install from the maintainer tap instead. Brew

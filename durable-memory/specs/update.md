@@ -49,7 +49,10 @@ installed domain from HEAD of main. The
 
 1. The installed config must be version 9, and main's domain config must name
    the same domain and integer version before any plan; any difference routes
-   to `cumaru migrate`.
+   to `cumaru migrate`. A same-version main config that the embedded schema
+   rejects (for example an additive key) is newer than the binary: update and
+   install stop before any write with a message naming `cumaru upgrade`
+   (`config::parse_remote`, issue 161); validation is never skipped.
 2. Install and refresh dry-runs create no lock, staging tree, backup, or
    managed-surface mutation. `--clear` is never a dry-run.
 3. General update never changes `config.yaml`; `update config` only reports
@@ -139,6 +142,8 @@ installed domain from HEAD of main. The
 | Usage or mode/selector/adapter validation error | `2` | none |
 | Missing installation, invalid config/domain, malformed tags, source or network failure | `1` | none |
 | Installed or main config version differs | `1` | none; migration required |
+| Same-version main config rejected by the embedded schema | `1` | none; binary upgrade required |
+| Planned source discipline with missing or invalid strictness | `1` | none |
 | Config or planned file changed while planning | `1` | none |
 | No Git executable or non-Git project | warning | proceeds without Git recovery |
 | Dirty Git work tree or missing committed Cumaru baseline | `1` | none; no transient state |
@@ -198,10 +203,9 @@ Remaining legacy update scenarios and their disposition are tracked in the
   refresh reads main HEAD pinned to one commit.
 - Refresh of skills, commands, and agent integration requires an explicit
   adapter; Claude and Codex reject a separate commands refresh.
-- Only `.cumaru/archive/` is reported; installed `cumaru-archive` skills and
-  launchers are not ([issue 173](../issues/issue_173.md)).
-- Source discipline strictness is not validated before publication; the
-  doctor postcheck reports it afterward ([issue 174](../issues/issue_174.md)).
+- Only `.cumaru/archive/` is reported; leftover `cumaru-archive` skills and
+  launchers are retired by the migration guidance (`domains/__base/migration.md`
+  step 10), never by update or doctor.
 
 ## Verification
 

@@ -70,6 +70,20 @@ fn url_path(path: &str) -> String {
         .collect()
 }
 
+/// Maps a config domain name to its source directory: the `base` domain lives in `domains/__base` (issue 170).
+pub(crate) fn source_dir(domain: &str) -> &str {
+    if domain == "base" { "__base" } else { domain }
+}
+
+/// Maps a source directory to the domain name configs declare: `__base` is declared as `base`.
+pub(crate) fn config_name(directory: &str) -> &str {
+    if directory == "__base" {
+        "base"
+    } else {
+        directory
+    }
+}
+
 /// Resolves main's current HEAD once and pins the complete domain inventory and reads to that commit.
 pub(crate) fn domain_source(domain: &str) -> Result<DomainSource, String> {
     if domain.is_empty()

@@ -32,6 +32,7 @@ These fixtures are regression contracts. Do not change an expected file to
 make a failing implementation pass. Change a fixture only when the ownership or
 parsing contract is deliberately revised and reviewed.
 
-`tests/test_update_tags.sh` executes every directory automatically, and
-`tests/run.sh` includes it in the complete suite. Run `bash tests/run.sh` before
-every push.
+`tests/native/update_tags_replay_spec.sh` replays every directory through the
+native binary, and `tests/run.sh` selects it. Native rejection wording replaces
+`expected-error.txt`; the byte-identity invariant is unchanged. Run
+`bash tests/run.sh` before every push.

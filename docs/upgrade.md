@@ -25,7 +25,8 @@ installations.
 Supported targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`,
 `aarch64-unknown-linux-musl`, and `x86_64-unknown-linux-musl`. Compiled assets
 are available from [GitHub Releases](https://github.com/rntgspr/cumaru/releases).
-Linux ARM64 requires FP16 CPU instruction support. HTTP 404 names a missing
+Releases after 0.15.6 ship a baseline Linux ARM64 asset that needs no FP16;
+releases up to 0.15.6 require FP16 CPU instruction support. HTTP 404 names a missing
 asset and URL. A failed download,
 unsupported platform, or version mismatch leaves the existing binary and JSON
 in place.

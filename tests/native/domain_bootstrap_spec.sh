@@ -65,3 +65,43 @@ Describe 'shipped domain bootstrap documents'
     The output should equal ''
   End
 End
+
+Describe 'native bootstrap delivery'
+  BeforeEach 'native_setup'
+  AfterEach 'native_cleanup'
+
+  # Installs focus, applies an update, prints bootstrap, and proves no step wrote bootstrap.md or changed bytes.
+  focus_delivery() {
+    cli install --domain focus >/dev/null 2>&1 || return
+    cli update --apply >/dev/null 2>&1 || return
+    test ! -e "$PROJECT/.cumaru/bootstrap.md" || return
+    before=$(snapshot)
+    cli bootstrap || return
+    test "$(snapshot)" = "$before"
+  }
+
+  It 'keeps bootstrap.md source-only and prints base rules before the focus steps'
+    When call focus_delivery
+    The status should equal 0
+    The line 1 of output should equal '# Bootstrap — focus'
+    The output should not include 'summary:'
+  End
+
+  It 'orders base rules before domain steps and focus sources, directives, outcomes, presentation'
+    order() {
+      focus_delivery | awk '/^## Universal rules/{b=NR} /^## focus — bootstrap steps/{f=NR} END{exit !(b && b < f)}' || return
+      sed -nE 's/^[0-9]+\. \*\*([^*]+)\.\*\*.*/\1/p' "$REPO_ROOT/domains/focus/bootstrap.md" | paste -sd, -
+    }
+    When call order
+    The status should equal 0
+    The output should start with 'Sources,Directives,Outcomes,Presentation skill,'
+  End
+
+  It 'fails with a diagnostic for a domain absent at main HEAD'
+    mkdir -p "$PROJECT/.cumaru"
+    printf 'version: 9\ndomain: nope\n' > "$PROJECT/.cumaru/config.yaml"
+    When call cli bootstrap
+    The status should equal 1
+    The error should include "domain 'nope' was not found at main HEAD"
+  End
+End

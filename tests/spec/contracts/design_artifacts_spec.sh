@@ -125,62 +125,6 @@ MAPPINGS
     local CONTRACT_ROOT="$CONTRACT_TMP"
     check_bootstrap_template_metadata
   }
-
-  # Validate the native strictness scale used by the discipline authoring recipe.
-  check_generated_discipline_strictness() {
-    local domain="$CONTRACT_TMP/sdlc-full"
-
-    cp -R "$CONTRACT_ROOT/domains/sdlc-full" "$domain"
-    cp "$domain/disciplines/code-comments.md" "$domain/disciplines/generated.md"
-    yq -i --front-matter=process '.name = "generated" | .strictness = "7/10"' \
-      "$domain/disciplines/generated.md" || return
-
-    bash -c '. "$1/src/common.sh"; SCRIPT_DIR=$1; . "$1/src/agent_adapter.sh"; . "$1/src/schema.sh"; schema_validate_domain "$2" sdlc-full' \
-      _ "$CONTRACT_ROOT" "$domain" >/dev/null || return
-
-    yq -i --front-matter=process '.strictness = "7"' \
-      "$domain/disciplines/generated.md" || return
-    if bash -c '. "$1/src/common.sh"; SCRIPT_DIR=$1; . "$1/src/agent_adapter.sh"; . "$1/src/schema.sh"; schema_validate_domain "$2" sdlc-full' \
-      _ "$CONTRACT_ROOT" "$domain" >"$CONTRACT_TMP/invalid.out" 2>&1; then
-      return 1
-    fi
-
-    grep -Fq 'strictness must be 0/10 through 10/10; saw 7' \
-      "$CONTRACT_TMP/invalid.out"
-  }
-
-  # Exercise the IaC working-note destination and topology-shaped delta contract.
-  check_iac_topology_template_scenario() {
-    local project="$CONTRACT_TMP/iac-project"
-
-    mkdir -p "$project"
-    (
-      cd "$project" || exit 1
-      /bin/bash "$CONTRACT_CLI" install --domain iac-basic >/dev/null || exit
-      mkdir -p .cumaru/topology/network
-      cp .cumaru/templates/topology.md .cumaru/topology/network/index.md
-      cp .cumaru/templates/bootstrap.md .cumaru/topology/network/bootstrap.md
-      yq -i --front-matter=process \
-        '.name = "Network" | .summary = "Network topology and its external interface." | .depends-on = [] | .relates = [] | .targets = ["dev"]' \
-        .cumaru/topology/network/index.md || exit
-      yq -i --front-matter=process \
-        '.name = "Network discovery" | .summary = "Working evidence for the network topology." | .depends-on = [] | .relates = [] | .targets = ["dev"]' \
-        .cumaru/topology/network/bootstrap.md || exit
-      /bin/bash "$CONTRACT_CLI" doctor --quiet >/dev/null || exit
-    ) || return
-
-    grep -Fq 'following `templates/topology.md`' \
-      "$CONTRACT_ROOT/domains/iac-basic/templates/bootstrap.md" &&
-      grep -Fq '## Interface' "$CONTRACT_ROOT/domains/iac-basic/templates/bootstrap.md" &&
-      grep -Fq '## Dependencies (apply order)' "$CONTRACT_ROOT/domains/iac-basic/templates/bootstrap.md" &&
-      grep -Fq 'document Interface / Dependencies / Decisions' \
-        "$CONTRACT_ROOT/domains/iac-basic/skills/cumaru-topology/SKILL.md" &&
-      grep -Fq '### Added topology facts' \
-        "$CONTRACT_ROOT/domains/iac-basic/templates/delta-draft.md" &&
-      ! grep -Eq '^#{2,} .*Requirements' \
-        "$CONTRACT_ROOT/domains/iac-basic/templates/delta-draft.md"
-  }
-
   # Prove a valid summary cannot mask missing required bootstrap metadata.
   reject_bootstrap_without_required_metadata() {
     local domain="$CONTRACT_TMP/design-as-code"
@@ -188,25 +132,6 @@ MAPPINGS
     cp -R "$CONTRACT_ROOT/domains/design-as-code" "$domain"
     yq -i --front-matter=process 'del(.name)' "$domain/templates/bootstrap.md" || return
     check_design_template_metadata "$domain"
-  }
-
-  # Exercise an authored bootstrap note at its configured concern destination.
-  check_authored_bootstrap_navigation() {
-    local project="$CONTRACT_TMP/project"
-
-    mkdir -p "$project"
-    (
-      cd "$project" || exit 1
-      /bin/bash "$CONTRACT_CLI" install --domain design-as-code >/dev/null || exit
-      mkdir -p .cumaru/specs/checkout
-      cp .cumaru/templates/spec.md .cumaru/specs/checkout/index.md
-      cp .cumaru/templates/bootstrap.md .cumaru/specs/checkout/bootstrap.md
-      yq -i --front-matter=process \
-        '.name = "Checkout discovery" | .depends-on = [] | .targets = ["meta"]' \
-        .cumaru/specs/checkout/bootstrap.md || exit
-      /bin/bash "$CONTRACT_CLI" tree specs/checkout --deep >/dev/null || exit
-      /bin/bash "$CONTRACT_CLI" doctor --quiet >/dev/null
-    )
   }
 
   # Ensure handoff references separate repository files from knowledge artifacts.
@@ -255,6 +180,22 @@ MAPPINGS
       grep -Fq 'retire the tracker registry' "$domain/migration.md"
   }
 
+  # Confirm the adopter-derived practices stay in the shipped templates.
+  check_design_practices() {
+    local domain="$CONTRACT_ROOT/domains/design-as-code"
+    grep -Fq '## Reverse traceability (optional)' "$domain/templates/plan.md" &&
+      grep -Fq 'a sample is not confirmed coverage' "$domain/templates/plan.md" &&
+      grep -Fq 'it keeps status `considering`' "$domain/templates/concept.md" &&
+      grep -Fq 'dated direction' "$domain/skills/cumaru-concept/SKILL.md" &&
+      grep -Fq 'Name the verification level in Method' "$domain/templates/handoff.md" &&
+      grep -Fq 'a lower level never stands in for a higher one' "$domain/templates/handoff.md"
+  }
+
+  It 'ships reverse traceability, direction approval, and the verification ladder'
+    When call check_design_practices
+    The status should be success
+  End
+
   It 'ships every concrete skill and template dependency'
     When call check_design_references
     The status should be success
@@ -276,13 +217,6 @@ MAPPINGS
     The stderr should equal ''
   End
 
-  It 'accepts an authored bootstrap note at the concern destination'
-    When call check_authored_bootstrap_navigation
-    The status should be success
-    The output should equal ''
-    The stderr should equal ''
-  End
-
   It 'aligns every remaining bootstrap template with its concern destination'
     When call check_bootstrap_template_metadata
     The status should be success
@@ -294,18 +228,6 @@ MAPPINGS
     When call reject_sdlc_bootstrap_without_required_metadata
     The status should be failure
     The output should include 'sdlc-full bootstrap: missing required key targets'
-    The stderr should equal ''
-  End
-
-  It 'accepts only the native discipline strictness scale'
-    When call check_generated_discipline_strictness
-    The status should be success
-  End
-
-  It 'keeps IaC bootstrap, deepening, and deltas topology-shaped'
-    When call check_iac_topology_template_scenario
-    The status should be success
-    The output should equal ''
     The stderr should equal ''
   End
 

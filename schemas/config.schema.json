@@ -18,7 +18,29 @@
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
     "fieldName": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
     "tagName": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*(:[a-z][a-z0-9_*-]*)*$"},
-    "field": {"type": "object", "properties": {"optional": {"type": "boolean"}}, "additionalProperties": false},
+    "field": {
+      "type": "object",
+      "properties": {
+        "optional": {"type": "boolean"},
+        "unique": {"type": "boolean"},
+        "inverse": {"$ref": "#/$defs/fieldName"},
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "states": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {"requires": {"type": "array", "items": {"$ref": "#/$defs/fieldName"}}, "warn": {"type": "boolean"}},
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "frontmatter": {"type": "object", "propertyNames": {"$ref": "#/$defs/fieldName"}, "additionalProperties": {"$ref": "#/$defs/field"}},
     "tags": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/tagName"}},
     "node": {

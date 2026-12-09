@@ -31,7 +31,12 @@ workflow completion, acceptance, and prose quality require separate review.
    unknown tags are not structural inventories.
 4. For a missing or invalid summary, use `cumaru-summarize` or edit only the
    `summary:` value. A summary is a stable selection signal, never progress.
-5. Re-run `cumaru doctor` after an explicitly approved correction.
+5. For a `Configuration drift` warning, including a main reference this binary
+   cannot use, offer the user `cumaru update config` (and `cumaru upgrade` when
+   main is newer). Edit `config.yaml` only after the user accepts, preserving
+   adopter customizations; never apply a reference silently.
+6. Re-run `cumaru doctor` after an explicitly approved correction and report the
+   issue resolved only when it passes; never hide installed-config errors.
 
 ## Hard rules
 

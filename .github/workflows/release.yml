@@ -24,12 +24,22 @@ jobs:
         include:
           - runner: macos-15
             target: aarch64-apple-darwin
+            asset: cumaru-aarch64-apple-darwin
           - runner: macos-15-intel
             target: x86_64-apple-darwin
+            asset: cumaru-x86_64-apple-darwin
+          # Baseline ARMv8.0 asset: no FP16 instructions outside gemm's runtime-dispatched kernels.
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
+            asset: cumaru-aarch64-unknown-linux-musl
+          # Optimized asset compiled with FP16 enabled; only for CPUs reporting fphp and asimdhp.
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            asset: cumaru-aarch64-unknown-linux-musl-fp16
+            features: +fp16
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-musl
+            asset: cumaru-x86_64-unknown-linux-musl
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -39,6 +49,7 @@ jobs:
       - name: Prepare toolchain
         env:
           TARGET: ${{ matrix.target }}
+          FEATURES: ${{ matrix.features }}
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt
           rustup default stable
@@ -46,11 +57,11 @@ jobs:
           if [[ "$TARGET" == *linux-musl ]]; then
             sudo apt-get update
             sudo apt-get install -y musl-tools
-            echo 'RUSTFLAGS=-C linker=musl-gcc' >> "$GITHUB_ENV"
             echo 'CC=musl-gcc' >> "$GITHUB_ENV"
-            if [[ "$TARGET" == aarch64-* ]]; then
-              # gemm-f16's ARM assembly requires FP16 instruction support.
-              echo 'RUSTFLAGS=-C linker=musl-gcc -C target-feature=+fp16' >> "$GITHUB_ENV"
+            if [[ -n "$FEATURES" ]]; then
+              echo "RUSTFLAGS=-C linker=musl-gcc -C target-feature=$FEATURES" >> "$GITHUB_ENV"
+            else
+              echo 'RUSTFLAGS=-C linker=musl-gcc' >> "$GITHUB_ENV"
             fi
           fi
       - name: Validate release and source
@@ -69,6 +80,7 @@ jobs:
       - name: Smoke and package binary
         env:
           TARGET: ${{ matrix.target }}
+          ASSET: ${{ matrix.asset }}
         run: |
           binary="target/$TARGET/release/cumaru"
           test "$("$binary" --version)" = "cumaru $RELEASE_VERSION"
@@ -77,11 +89,15 @@ jobs:
             readelf -l "$binary" > /tmp/cumaru-program-headers
             ! grep -q INTERP /tmp/cumaru-program-headers
           fi
+          if [[ "$ASSET" == cumaru-aarch64-unknown-linux-musl ]]; then
+            sudo apt-get install -y qemu-user
+            scripts/check-arm64-baseline.sh "$binary"
+          fi
           mkdir -p dist
-          cp "$binary" "dist/cumaru-$TARGET"
+          cp "$binary" "dist/$ASSET"
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: cumaru-${{ matrix.target }}
+          name: ${{ matrix.asset }}
           path: dist/cumaru-*
           if-no-files-found: error
 
@@ -104,8 +120,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd dist
-          test "$(find . -type f | wc -l)" -eq 4
-          for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl; do
+          test "$(find . -type f | wc -l)" -eq 5
+          for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl aarch64-unknown-linux-musl-fp16 x86_64-unknown-linux-musl; do
             test -s "cumaru-$target"
           done
           cp ../LICENSE LICENSE

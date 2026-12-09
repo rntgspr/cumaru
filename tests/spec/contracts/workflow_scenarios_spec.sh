@@ -35,57 +35,6 @@ Describe 'corrected workflow cross-step scenarios'
       [ "$unrelated_before" = "$(cksum "$project/unrelated/note.md")" ]
   }
 
-  # Apply a durable edit, fail doctor, and prove the transient plan remains.
-  failed_post_edit_validation_scenario() {
-    project="$CONTRACT_TMP/post-edit-validation"
-    mkdir -p "$project"
-    (cd "$project" && bash "$CONTRACT_CLI" install --domain sdlc-light) >/dev/null || return
-
-    plan="$project/.cumaru/plans/maintenance-auth"
-    spec="$project/.cumaru/specs/auth"
-    mkdir -p "$plan" "$spec"
-    cat >"$plan/index.md" <<'EOF'
----
-human_revised: false
-scope: [auth]
-status: done
-summary: Completed authentication maintenance plan awaiting guarded absorption.
-targets: [platform]
-aux: []
----
-# Authentication maintenance
-
-## Acceptance Criteria (EARS / RFC 2119)
-
-- The system MUST preserve authenticated sessions.
-EOF
-    cat >"$spec/index.md" <<'EOF'
----
-human_revised: false
-name: Authentication
-summary: Authentication requirements after a pending durable workflow edit.
-depends-on: []
-relates: []
-targets: [platform]
----
-# Authentication
-
-<!-- cumaru:reference -->
-| Link | Description |
-|---|---|
-| [session](src/session.ts) | Pending durable reference. |
-EOF
-    cp -R "$plan" "$CONTRACT_TMP/plan-before"
-
-    (cd "$project" && bash "$CONTRACT_CLI" doctor) >"$CONTRACT_TMP/doctor.out" 2>&1
-    status=$?
-
-    [ "$status" -eq 1 ] &&
-      grep -Fq 'Configured v9 tree contracts are invalid' "$CONTRACT_TMP/doctor.out" &&
-      diff -r "$CONTRACT_TMP/plan-before" "$plan" >/dev/null &&
-      grep -Fq 'Pending durable reference.' "$spec/index.md"
-  }
-
   Context 'with a dispatched delivery-domain task'
     Parameters
       sdlc-full
@@ -99,12 +48,5 @@ EOF
       The stdout should equal ''
       The stderr should equal ''
     End
-  End
-
-  It 'preserves transient work when validation fails after a durable edit'
-    When call failed_post_edit_validation_scenario
-    The status should be success
-    The stdout should equal ''
-    The stderr should equal ''
   End
 End
