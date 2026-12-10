@@ -1083,10 +1083,12 @@ must default to the baseline whenever CPU detection is missing or unknown.
 `src/build.sh` resolves its own manifest path, builds with `--release --locked`
 from any working directory, and preserves incremental artifacts. The native
 binary remains at `target/release/cumaru`; the root Bash `./cumaru` entry
-point has been removed. Routine CI runs on `ubuntu-24.04`: native formatting,
-unit tests, locked release compilation, and a release-binary `--version`/`help`
-smoke, with the existing main-push/pull-request triggers and concurrency
-cancellation. Linux success does not establish macOS runtime compatibility or
+point has been removed. Main pushes and pull requests run lint only on
+`ubuntu-24.04` (domain mirrors, native formatting, shell syntax) with concurrency
+cancellation. The maintainer runs `cargo test` and `tests/run.sh` locally
+before tagging. The release workflow runs unit tests on Ubuntu x86_64, then builds and smokes each target, reruns the
+default/random process regressions against the built Linux x86_64 asset, and
+publishes only when every build and the regression job pass. Linux success does not establish macOS runtime compatibility or
 produce Apple release assets; that validation remains separate and undelivered.
 The former Bash regression job has been removed. The doctor no-warning unit test
 expects `git` and `curl` on PATH, as GitHub's Ubuntu runner provides.

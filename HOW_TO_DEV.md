@@ -151,7 +151,10 @@ proving that emulation traps an FP16 instruction. That is a simulation, not
 real-hardware evidence. Releases up to 0.15.6 shipped only the FP16 build.
 
 Supported installer targets are macOS ARM64/x86_64 and Linux ARM64/x86_64 musl.
-Routine native CI runs on Ubuntu 24.04. Actual build/runtime evidence for each
+Main pushes and pull requests only lint (domain mirrors, formatting, shell syntax);
+run `cargo test --locked` and `bash tests/run.sh` locally before pushing a release tag.
+The release workflow runs unit tests on Ubuntu x86_64, then builds every target, reruns the process regressions against the
+built Linux asset, and publishes only when they pass. Actual build/runtime evidence for each
 target remains separate from an installer's platform selection table.
 
 The root Bash CLI and former `cuma` name are retired. Deprecated `src/*.sh` and

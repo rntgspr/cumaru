@@ -66,7 +66,7 @@ bash tests/run.sh --random
 | Real bench project | maintainer | Git history remains read-only; install artifacts may be reset during the cycle. |
 | `tests/llms/` | framework | Opt-in LLM comprehension scenarios, runner, and local-source cURL shim; never selected by `tests/run.sh`. |
 | `tests/llms/results/` | generated | Ignored bench transcripts, normalized runs, and pass-rate summaries. |
-| `.github/workflows/tests.yml` | framework | Ubuntu 24.04 native Rust formatting, unit tests, release build/smoke, and selected default/random process and artifact regressions. |
+| `.github/workflows/tests.yml` | framework | Lint only on main pushes and pull requests: domain mirrors, Rust formatting, and shell syntax. The maintainer runs `cargo test` and `tests/run.sh` locally before tagging; `release.yml` runs unit tests on Ubuntu x86_64 first, then builds each target, reruns the default/random process regressions against the built Linux x86_64 asset, and publishes only when they pass. |
 
 ## Execution
 
@@ -152,7 +152,7 @@ project-local lock/staging/backup/recovery debris.
 | [`../../.shellspec`](../../.shellspec) | ShellSpec repository configuration. |
 | [`../../tests/native/helpers.sh`](../../tests/native/helpers.sh), [`../../tests/native/curl-stub.sh`](../../tests/native/curl-stub.sh) | Per-example project/HOME isolation and the closed main-SHA source stub. |
 | [`../../tests/spec/spec_helper.sh`](../../tests/spec/spec_helper.sh) | Shared initialization for the selected artifact suites. |
-| [`../../.github/workflows/tests.yml`](../../.github/workflows/tests.yml) | Ubuntu 24.04 native Rust CI, triggers, concurrency, and binary smoke. |
+| [`../../.github/workflows/tests.yml`](../../.github/workflows/tests.yml) | Push/pull-request lint: triggers, concurrency, mirrors, formatting, and shell syntax. |
 
 ## Principal methods
 

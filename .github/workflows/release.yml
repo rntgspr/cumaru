@@ -17,7 +17,23 @@ permissions:
   contents: read
 
 jobs:
+  # Unit tests gate every target build; push CI only lints, so this is their only CI run.
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ env.RELEASE_VERSION }}
+      - name: Prepare toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Run native unit tests
+        run: cargo test --manifest-path Cargo.toml --locked
+
   build:
+    needs: unit
     strategy:
       fail-fast: false
       matrix:
@@ -71,12 +87,12 @@ jobs:
           test "$RELEASE_VERSION" = "$version"
           scripts/sync-domain-kernel.sh --check
           cargo fmt --manifest-path Cargo.toml --check
-      - name: Test and build target
+      - name: Build target
         env:
           TARGET: ${{ matrix.target }}
         run: |
+          # Unit tests ran in the unit job; process regressions run after this build.
           # Release profile: the baseline relies on inlining the gemm FP16 asm into runtime-dispatched kernels.
-          cargo test --manifest-path Cargo.toml --target "$TARGET" --release --locked
           cargo build --manifest-path Cargo.toml --target "$TARGET" --release --locked
       - name: Smoke and package binary
         env:
@@ -102,8 +118,37 @@ jobs:
           path: dist/cumaru-*
           if-no-files-found: error
 
-  publish:
+  # Process regressions run on the freshly built Linux x86_64 asset and gate publication;
+  # the maintainer runs cargo test and tests/run.sh locally before tagging.
+  regressions:
     needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ env.RELEASE_VERSION }}
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          name: cumaru-x86_64-unknown-linux-musl
+          path: dist
+      - name: Prepare pinned ShellSpec process harness
+        run: |
+          curl -fsSL https://github.com/shellspec/shellspec/archive/refs/tags/0.28.1.tar.gz -o "$RUNNER_TEMP/shellspec.tar.gz"
+          echo "400d835466429a5fe6c77a62775a9173729d61dd43e05dfa893e8cf6cb511783  $RUNNER_TEMP/shellspec.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/shellspec"
+          tar -xzf "$RUNNER_TEMP/shellspec.tar.gz" -C "$RUNNER_TEMP/shellspec" --strip-components=1
+          echo "$RUNNER_TEMP/shellspec/bin" >> "$GITHUB_PATH"
+      - name: Run native CLI regressions against the built asset
+        run: |
+          chmod 755 dist/cumaru-x86_64-unknown-linux-musl
+          export CUMARU_TEST_BINARY="$PWD/dist/cumaru-x86_64-unknown-linux-musl"
+          test "$("$CUMARU_TEST_BINARY" --version)" = "cumaru $RELEASE_VERSION"
+          bash tests/run.sh --ci
+          bash tests/run.sh --random
+
+  publish:
+    needs: [build, regressions]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

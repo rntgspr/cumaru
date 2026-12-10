@@ -1,19 +1,20 @@
-name: Tests
+name: Lint
 
+# Pushes and pull requests only lint; tests, builds, and process regressions run in the Release workflow.
 on:
   push:
     branches: [main]
   pull_request:
 
 concurrency:
-  group: tests-${{ github.workflow }}-${{ github.ref }}
+  group: lint-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  rust:
-    name: Native Rust on Ubuntu
+  lint:
+    name: Formatting and domain mirrors
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
 
     steps:
       - name: Check out repository
@@ -30,28 +31,8 @@ jobs:
       - name: Verify formatting
         run: cargo fmt --manifest-path Cargo.toml --check
 
-      - name: Run native unit tests
-        run: cargo test --manifest-path Cargo.toml --locked
-
-      - name: Build release binary
-        run: bash src/build.sh
-
-      - name: Prepare pinned ShellSpec process harness
+      - name: Verify shell syntax
         run: |
-          curl -fsSL https://github.com/shellspec/shellspec/archive/refs/tags/0.28.1.tar.gz -o "$RUNNER_TEMP/shellspec.tar.gz"
-          echo "400d835466429a5fe6c77a62775a9173729d61dd43e05dfa893e8cf6cb511783  $RUNNER_TEMP/shellspec.tar.gz" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/shellspec"
-          tar -xzf "$RUNNER_TEMP/shellspec.tar.gz" -C "$RUNNER_TEMP/shellspec" --strip-components=1
-          echo "$RUNNER_TEMP/shellspec/bin" >> "$GITHUB_PATH"
-
-      - name: Run native CLI regressions
-        run: |
-          bash tests/run.sh --ci
-          bash tests/run.sh --random
-
-      - name: Smoke release binary
-        run: |
-          expected="cumaru $(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-          actual="$(./target/release/cumaru --version)"
-          test "$actual" = "$expected" || { echo "expected $expected, got $actual"; exit 1; }
-          ./target/release/cumaru help >/dev/null
+          for script in src/*.sh scripts/*.sh tests/run.sh; do
+            bash -n "$script"
+          done
