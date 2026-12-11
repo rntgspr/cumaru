@@ -55,7 +55,10 @@ reload changes context only and never writes active-role state.
    call. When a `cat`, `head`, `tail`, or non-in-place `sed` targets a
    `.cumaru/` Markdown path, it denies the call with a reason that points to
    [`cumaru map`](map.md) and [`cumaru get`](get.md); every other command,
-   malformed input, and non-shell tool passes silently.
+   malformed input, and non-shell tool passes silently. It always exits 0 and
+   never waits more than two seconds for stdin, so a terminal or a pipe left
+   open passes the call through instead of hanging; on a terminal it prints a
+   usage line to stderr.
 
 Where the client has a session-start event, Cumaru registers the projection as
 a hook so it runs exactly once per context, independent of model judgment:

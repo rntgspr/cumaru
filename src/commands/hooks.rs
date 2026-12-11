@@ -63,10 +63,7 @@ struct Discipline {
 pub fn run(args: HooksArgs) -> ExitCode {
     let (label, result) = match args.hook {
         Hook::Pretool => {
-            let mut input = String::new();
-            if std::io::stdin().read_to_string(&mut input).is_ok()
-                && let Some(decision) = pretool(&input)
-            {
+            if let Some(decision) = stdin_payload().as_deref().and_then(pretool) {
                 println!("{decision}");
             }
             return ExitCode::SUCCESS;
@@ -89,6 +86,30 @@ pub fn run(args: HooksArgs) -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+/// Longest wait for the PreToolUse payload before the hook passes the tool call through.
+const STDIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Reads the hook payload from stdin, or `None` for a terminal, a read error, or a pipe left open.
+///
+/// A client that never closes stdin must not hang or block the tool call, so the read runs on a
+/// detached thread and is abandoned after `STDIN_TIMEOUT`.
+fn stdin_payload() -> Option<String> {
+    if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        eprintln!(
+            "cumaru hooks pretool: reads PreToolUse JSON on stdin; try: echo '{{\"tool_input\":{{\"command\":\"cat .cumaru/index.md\"}}}}' | cumaru hooks pretool"
+        );
+        return None;
+    }
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut input = String::new();
+        let _ = sender.send(std::io::stdin().read_to_string(&mut input).map(|_| input));
+    });
+
+    receiver.recv_timeout(STDIN_TIMEOUT).ok()?.ok()
 }
 
 /// Appends the captured root tree projection and validates the complete session budget.
