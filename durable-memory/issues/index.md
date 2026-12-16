@@ -5,13 +5,14 @@ Issues follow [`_issue_template.md`](_issue_template.md).
 This directory holds open issues only. Completed issues are removed once their
 invariants are absorbed into `durable-memory/specs/`, which is the durable single
 source of truth; Git history keeps the retired records. New issues continue
-from 186.
+from 187.
 
 ## Open issues
 
 | Issue | Priority | Description |
 |---|---|---|
 | [142](issue_142.md) | medium | Verify Homebrew installation on every supported platform |
+| [186](issue_186.md) | medium | Add a Kimi Code CLI agent adapter |
 
 ## Notes
 

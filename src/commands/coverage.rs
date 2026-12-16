@@ -28,7 +28,13 @@ const DEFAULT_SPEC_DIR: &str = "specs";
 const REFERENCE_TAG: &str = "reference";
 
 /// Tracked path prefixes always excluded from the coverable source inventory.
-const EXCLUDED_PREFIXES: [&str; 4] = [".cumaru/", ".agents/", ".claude/", ".opencode/"];
+const EXCLUDED_PREFIXES: [&str; 5] = [
+    ".cumaru/",
+    ".agents/",
+    ".claude/",
+    ".kimi-code/",
+    ".opencode/",
+];
 
 /// Root files always excluded from the coverable source inventory.
 const EXCLUDED_FILES: [&str; 4] = ["AGENTS.md", "CLAUDE.md", "opencode.json", "opencode.jsonc"];
@@ -683,6 +689,7 @@ mod tests {
             ".cumaru/index.md",
             ".agents/x.ts",
             ".claude/s.md",
+            ".kimi-code/skills/cumaru-role/SKILL.md",
             ".opencode/c.md",
             "AGENTS.md",
             "CLAUDE.md",

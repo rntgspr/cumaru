@@ -121,6 +121,7 @@ cumaru install                                      # default: base
 cumaru install agent codex                          # Codex adapter
 cumaru install agent claude                         # Claude adapter
 cumaru install agent opencode                        # OpenCode adapter
+cumaru install agent kimi                            # Kimi Code CLI adapter
 cumaru install --domain iac-basic                    # infrastructure workflow
 cumaru install --domain vault-memory                 # memory-vault workflow
 cumaru install --domain focus                        # directive-driven threads and outcomes

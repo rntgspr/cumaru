@@ -17,17 +17,18 @@ select or persist an active adapter.
 
 The [native installer](rust.md#project-installation) and
 [update](rust.md#native-project-update) record the detailed adapter publication
-and refresh execution. Claude and Codex use skills directly and receive no
+and refresh execution. Claude, Codex, and Kimi use skills directly and receive no
 separate command files.
 
 ## Public surface
 
 ```text
-cumaru install [agent <none|claude|codex|opencode>]
-cumaru update agent <none|claude|codex|opencode> [--skills] [--apply|--clear]
+cumaru install [agent <none|claude|codex|kimi|opencode>]
+cumaru update agent <none|claude|codex|kimi|opencode> [--skills] [--apply|--clear]
 cumaru update skills|commands|agent --clear
 cumaru uninstall [-y|--yes]
-cumaru hooks session|prompt|pretool
+cumaru hooks session|prompt [--kimi]
+cumaru hooks pretool
 ```
 
 ## Invariants
@@ -45,9 +46,22 @@ cumaru hooks session|prompt|pretool
    instructions, hooks, skills, commands, and configuration remain intact.
 5. Generic and OpenCode commands forward `$ARGUMENTS` to a required namesake
    skill. The command contains no workflow recipe, and source validation rejects
-   command-without-skill packages before adapter writes. Claude and Codex
+   command-without-skill packages before adapter writes. Claude, Codex, and Kimi
    reject a separate commands refresh; legacy Claude commands under
    `.claude/commands/cumaru/` remain Cumaru-owned for clear and uninstall.
+6. Kimi Code CLI loads hooks only from user-level `$KIMI_CODE_HOME/config.toml`
+   (default `~/.kimi-code/config.toml`). Kimi install/apply merges three owned,
+   tree-agnostic `[[hooks]]` tables (normalizing inline `hooks = [...]` arrays)
+   while preserving unrelated TOML values, comments, and hooks. Execution is
+   gated by the project-local marker `.kimi-code/cumaru-adapter`, which records
+   `root = <dir>` from `CUMARU_ROOT` or `.cumaru`; with `--kimi`, all three
+   hooks are no-ops outside a marked project and otherwise resolve the tree from
+   the environment first, then the marker, never from a global prefix. Kimi
+   writes instructions only to `.kimi-code/AGENTS.md` and never edits the root
+   `AGENTS.md`. Clear and uninstall strip only the project's marker and Kimi
+   artifacts and **retain the shared global `[[hooks]]`** so other marked
+   projects keep working; when a root `AGENTS.md` exists and was not modified in
+   the same run, clear/uninstall reports on stderr that it was left untouched.
 
 ## Adapter matrix
 
@@ -56,6 +70,7 @@ cumaru hooks session|prompt|pretool
 | generic (`none`) | `.agents/AGENTS.md` | `.agents/skills/cumaru-*` | `.agents/commands/cumaru/` | none |
 | `claude` | `CLAUDE.md` | `.claude/skills/cumaru-*` | none | `.claude/settings.json` |
 | `codex` | `AGENTS.md` | `.agents/skills/cumaru-*` | none | `.codex/hooks.json` |
+| `kimi` | `.kimi-code/AGENTS.md` | `.kimi-code/skills/cumaru-*` | none | `$KIMI_CODE_HOME/config.toml` (`~/.kimi-code/config.toml`) |
 | `opencode` | `opencode.json.instructions` | `.agents/skills/cumaru-*` | `.opencode/commands/cumaru/` | none |
 
 ## Inputs and ownership
@@ -125,6 +140,18 @@ Markdown through `hookSpecificOutput.permissionDecision: "deny"` and points to
 `cumaru map` and `cumaru get` ([`docs/agent-adapters.md`](../../docs/agent-adapters.md)). Other hook events and adopter entries survive
 merges and uninstall.
 
+Kimi registers the same three events as `[[hooks]]` tables in user-level
+`config.toml`: `SessionStart` with matcher `startup|resume` running
+`cumaru hooks session --kimi`, matcherless `UserPromptSubmit` running
+`cumaru hooks prompt --kimi`, and `PreToolUse` with matcher `Bash` running
+`cumaru hooks pretool --kimi`. With `--kimi`, all three payloads require
+`.kimi-code/cumaru-adapter` in the working directory; the session and prompt
+payloads are emitted as `hookSpecificOutput.additionalContext` JSON and the
+pre-tool payload only denies reads in marked projects. The global registration
+is shared by every marked project on the machine; clear and uninstall never
+remove the shared Cumaru tables, which stay inert without a project marker and
+can be deleted manually when no project uses the Kimi adapter.
+
 ## Failure contract
 
 | Condition | Status | Mutation |
@@ -170,6 +197,7 @@ not one filesystem-wide atomic operation.
 |---|---|
 | `src/adapter.rs` unit tests | Exact owned clear, adopter-surface preservation, session/prompt/pre-tool hook merges, and hook adapters skipping static bodies. |
 | [`../../tests/native/lifecycle_spec.sh`](../../tests/native/lifecycle_spec.sh) | Four stateless adapters through install/uninstall, offline clear, integration refresh, repeated refresh idempotence, and dirty-Git refusal. |
+| [`../../tests/native/kimi_adapter_spec.sh`](../../tests/native/kimi_adapter_spec.sh) | Kimi project surfaces, user-wide TOML merge/clear/uninstall preservation, preview and refresh idempotence, project marker gating, and PreToolUse denial. |
 | `src/commands/doctor.rs` unit tests | Instruction-set health diagnostics. |
 
 Remaining adapter matrices are tracked in the

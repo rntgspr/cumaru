@@ -7,7 +7,10 @@ use std::process::{Command, ExitCode};
 
 use clap::{Args, ValueEnum};
 
-use crate::artifacts::{self, Change, Surface, add, merge_json, prune_namespace, publish, read};
+use crate::artifacts::{
+    self, Change, Surface, add, merge_json, plan_kimi_config, prune_namespace, publish, read,
+    read_change,
+};
 
 use crate::{
     adapter::{self, Adapter},
@@ -84,7 +87,7 @@ fn arguments(args: &UpdateArgs) -> Result<(Mode, Option<Adapter>), String> {
     let adapter = name
         .map(|name| {
             Adapter::from_str(name, false).map_err(|_| {
-                "unknown adapter: expected none, claude, codex, or opencode".to_string()
+                "unknown adapter: expected none, claude, codex, kimi, or opencode".to_string()
             })
         })
         .transpose()?;
@@ -190,12 +193,16 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
 
     // The main config fetched by this run is the doctor postcheck's drift reference (issue 166).
     let mut fresh_reference = None;
+    let mut kimi_cleared = false;
     if args.clear {
+        kimi_cleared = adapter == Some(Adapter::Kimi)
+            || adapter.is_none() && artifacts::read(&project, adapter::KIMI_MARKER)?.is_some();
         for target in adapter.map(|a| vec![a]).unwrap_or_else(|| {
             vec![
                 Adapter::None,
                 Adapter::Claude,
                 Adapter::Codex,
+                Adapter::Kimi,
                 Adapter::Opencode,
             ]
         }) {
@@ -376,12 +383,15 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
         return Err("config changed while planning".into());
     }
     for change in changes.values() {
-        if read(&project, &change.path)? != change.original {
+        if read_change(&project, change)? != change.original {
             return Err(format!("file changed while planning: {}", change.path));
         }
     }
     for change in changes.values() {
         publish(&project, change)?;
+    }
+    if args.clear && kimi_cleared && read(&project, "AGENTS.md")?.is_some() {
+        eprintln!("note: left root AGENTS.md untouched (Kimi adapter uses .kimi-code/AGENTS.md)");
     }
     let report = super::doctor::inspect_with(&root, fresh_reference.as_deref())?;
     print!("{}", report.render(true));
@@ -565,6 +575,16 @@ fn artifact_plan(
         }
         if let Some(path) = target.hooks() {
             merge_json(project, path, "hooks", false, changes)?;
+        }
+        if target == Adapter::Kimi {
+            add(
+                project,
+                changes,
+                adapter::KIMI_MARKER.into(),
+                Some(adapter::kimi_marker_body()),
+                false,
+            )?;
+            plan_kimi_config(changes)?;
         }
     }
     Ok(())

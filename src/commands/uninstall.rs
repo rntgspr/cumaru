@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::Args;
 
 use crate::adapter::Adapter;
-use crate::artifacts::{self, Change, Surface};
+use crate::artifacts::{self, Change, Surface, read_change};
 use crate::{config, paths};
 
 #[derive(Args)]
@@ -21,6 +21,7 @@ struct Plan {
     project: PathBuf,
     tree: Option<BTreeMap<String, Vec<u8>>>,
     changes: BTreeMap<String, Change>,
+    kimi_present: bool,
 }
 
 /// Preflights the entire owned footprint, obtains confirmation, and removes adapter files before the install tree.
@@ -62,6 +63,14 @@ pub fn run(args: UninstallArgs) -> ExitCode {
             }
         }
         apply(&plan)?;
+        if plan.kimi_present
+            && plan.project.join("AGENTS.md").exists()
+            && !plan.changes.contains_key("AGENTS.md")
+        {
+            eprintln!(
+                "note: left root AGENTS.md untouched (Kimi adapter uses .kimi-code/AGENTS.md)"
+            );
+        }
         println!("uninstalled");
         Ok(())
     })();
@@ -115,6 +124,7 @@ fn plan(project: &Path) -> Result<Plan, String> {
         Adapter::None,
         Adapter::Claude,
         Adapter::Codex,
+        Adapter::Kimi,
         Adapter::Opencode,
     ] {
         artifacts::clear_plan(&project, &Surface::Agent, adapter, &mut changes)?;
@@ -123,7 +133,7 @@ fn plan(project: &Path) -> Result<Plan, String> {
         let (Some(original), Some(content)) = (&change.original, &change.content) else {
             continue;
         };
-        if content == original {
+        if content == original || change.external.is_some() {
             continue;
         }
         let before = std::str::from_utf8(original).map_err(|error| error.to_string())?;
@@ -158,10 +168,12 @@ fn plan(project: &Path) -> Result<Plan, String> {
         }
     }
     changes.retain(|_, change| change.original != change.content);
+    let kimi_present = artifacts::read(&project, crate::adapter::KIMI_MARKER)?.is_some();
     Ok(Plan {
         project,
         tree,
         changes,
+        kimi_present,
     })
 }
 
@@ -171,7 +183,7 @@ fn apply(plan: &Plan) -> Result<(), String> {
         return Err("install tree changed after preflight; nothing was removed".into());
     }
     for change in plan.changes.values() {
-        if artifacts::read(&plan.project, &change.path)? != change.original {
+        if read_change(&plan.project, change)? != change.original {
             return Err(format!(
                 "adapter file changed after preflight: {}",
                 change.path

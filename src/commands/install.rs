@@ -10,11 +10,13 @@ use clap::Args;
 
 use crate::{
     adapter::{self, Adapter},
-    config, config_tree, distribution, paths,
+    artifacts, config, config_tree, distribution, paths,
 };
 
 #[derive(Args)]
-#[command(override_usage = "cumaru install [agent <none|claude|codex|opencode>] [--domain <name>]")]
+#[command(
+    override_usage = "cumaru install [agent <none|claude|codex|kimi|opencode>] [--domain <name>]"
+)]
 pub struct InstallArgs {
     /// Selects a main domain; base is an alias for __base.
     #[arg(long, default_value = "__base")]
@@ -48,12 +50,17 @@ fn arguments(args: &InstallArgs) -> Result<(String, Adapter), String> {
             "none" => Adapter::None,
             "claude" => Adapter::Claude,
             "codex" => Adapter::Codex,
+            "kimi" => Adapter::Kimi,
             "opencode" => Adapter::Opencode,
-            _ => return Err("unknown adapter: expected none, claude, codex, or opencode".into()),
+            _ => {
+                return Err(
+                    "unknown adapter: expected none, claude, codex, kimi, or opencode".into(),
+                );
+            }
         },
         _ => {
             return Err(
-                "usage: install [agent <none|claude|codex|opencode>] [--domain <name>]".into(),
+                "usage: install [agent <none|claude|codex|kimi|opencode>] [--domain <name>]".into(),
             );
         }
     };
@@ -183,8 +190,46 @@ pub fn run(args: InstallArgs) -> ExitCode {
                 executable: false,
             });
         }
+        let kimi_change = if adapter == Adapter::Kimi {
+            writes.push(Write {
+                path: adapter::KIMI_MARKER.into(),
+                content: adapter::kimi_marker_body(),
+                original: existing(&project, adapter::KIMI_MARKER)?,
+                executable: false,
+            });
+            let external = adapter::kimi_config_path()?;
+            let original = artifacts::read_external(&external)?;
+            let current = original
+                .as_deref()
+                .map(std::str::from_utf8)
+                .transpose()
+                .map_err(|e| e.to_string())?;
+            let content =
+                adapter::kimi_hooks(current).map_err(|e| format!("{}: {e}", external.display()))?;
+            Some(artifacts::Change {
+                path: format!("{} (user-wide Kimi hooks)", external.display()),
+                original,
+                content: Some(content.into_bytes()),
+                executable: false,
+                external: Some(external),
+            })
+        } else {
+            None
+        };
         preflight(&project, &writes)?;
+        if let Some(change) = &kimi_change {
+            if artifacts::read_change(&project, change)? != change.original {
+                return Err(format!("install destination changed: {}", change.path));
+            }
+        }
         apply(&project, &writes)?;
+        if let Some(change) = &kimi_change {
+            artifacts::publish(&project, change).map_err(|error| {
+                format!(
+                    "project installed, but user-wide Kimi config was not updated: {error}; run cumaru update agent kimi --apply to finish hook registration"
+                )
+            })?;
+        }
         println!(
             "{}",
             config::relocate(&format!(

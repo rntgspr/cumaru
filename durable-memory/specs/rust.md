@@ -26,7 +26,7 @@ packages, offline ranking, the lightweight fallback, and their verification limi
 cargo run --manifest-path Cargo.toml -- version
 cargo run --manifest-path Cargo.toml -- help [<command>|domains]
 cargo run --manifest-path Cargo.toml -- install
-    [agent <none|claude|codex|opencode>] [--domain <name>]
+    [agent <none|claude|codex|kimi|opencode>] [--domain <name>]
 cargo run --manifest-path Cargo.toml -- uninstall [-y|--yes]
 cargo run --manifest-path Cargo.toml -- bootstrap
 cargo run --manifest-path Cargo.toml -- migrate
@@ -735,8 +735,9 @@ and `-c core.quotepath=off ls-files -z` from the project directory.
    name through `config_tree::directory_path`, honoring `path` overrides; an
    undeclared or wildcard name fails instead of Bash's silent `specs` fallback.
    Other versions use the declared value verbatim.
-3. Tracked paths under `.cumaru/`, `.agents/`, `.claude/`, `.opencode/`, and root
-   `AGENTS.md`, `CLAUDE.md`, `opencode.json`, and `opencode.jsonc` are excluded.
+3. Tracked paths under `.cumaru/`, `.agents/`, `.claude/`, `.kimi-code/`,
+   `.opencode/`, and root `AGENTS.md`, `CLAUDE.md`, `opencode.json`, and
+   `opencode.jsonc` are excluded.
    `.codex/` remains coverable, preserving the documented Bash omission; it is
    pinned by a unit test and a smoke rather than changed silently. Optional
    `meta.coverage.source` globs use `glob::Pattern` with `*` crossing `/` and
@@ -844,7 +845,8 @@ when the root still has regular `index.md` and `config.yaml` markers.
    Snapshot every regular file, including hidden content, before confirmation.
    Absent `.cumaru/` still permits cleanup of a partial adapter footprint.
 2. Preflight every adapter merge and complete owned namespace before any write.
-   Generic/Codex/OpenCode share `.agents/skills`; Claude uses `.claude/skills`.
+   Generic/Codex/OpenCode share `.agents/skills`; Claude uses `.claude/skills`
+   and Kimi uses `.kimi-code/skills`.
    Remove files under `cumaru-*` skills and supported `commands/cumaru` namespaces,
    including legacy Claude commands and hidden skill resources. Opt-ins and
    adopter skills/commands outside those namespaces remain intact.

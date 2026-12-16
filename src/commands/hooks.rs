@@ -8,11 +8,12 @@
 
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use clap::{Args, Subcommand};
 
+use crate::adapter;
 use crate::config::cumaru_dir;
 use crate::markdown::{frontmatter, validate_strictness, validate_summary};
 use crate::paths::is_symlink;
@@ -41,13 +42,25 @@ enum Hook {
     Disciplines,
 
     /// Print the kernel summary, then the discipline digest, for every prompt.
-    Prompt,
+    Prompt {
+        /// Emit Kimi additionalContext JSON and require the project Kimi adapter marker.
+        #[arg(long)]
+        kimi: bool,
+    },
 
     /// Print the discipline index and every discipline body, then the root tree projection.
-    Session,
+    Session {
+        /// Emit Kimi additionalContext JSON and require the project Kimi adapter marker.
+        #[arg(long)]
+        kimi: bool,
+    },
 
     /// Read native PreToolUse JSON on stdin and deny whole-file shell reads of `.cumaru/` Markdown.
-    Pretool,
+    Pretool {
+        /// Require the project Kimi adapter marker before denying a shell read.
+        #[arg(long)]
+        kimi: bool,
+    },
 }
 
 /// One installed discipline reduced to its digest fields.
@@ -61,31 +74,75 @@ struct Discipline {
 
 /// Runs the selected hook payload and always exits successfully.
 pub fn run(args: HooksArgs) -> ExitCode {
-    let (label, result) = match args.hook {
-        Hook::Pretool => {
-            if let Some(decision) = stdin_payload().as_deref().and_then(pretool) {
+    let (project_dir, root) = match &args.hook {
+        Hook::Pretool { kimi: true }
+        | Hook::Prompt { kimi: true }
+        | Hook::Session { kimi: true } => match adapter::kimi_project_root() {
+            Ok(Some(found)) => found,
+            Ok(None) | Err(_) => return ExitCode::SUCCESS,
+        },
+        _ => (PathBuf::from("."), cumaru_dir().to_string()),
+    };
+    let cumaru = project_dir.join(&root);
+
+    let (label, kimi, result) = match args.hook {
+        Hook::Pretool { .. } => {
+            if let Some(decision) = stdin_payload()
+                .as_deref()
+                .and_then(|input| pretool(input, &root))
+            {
                 println!("{decision}");
             }
             return ExitCode::SUCCESS;
         }
-        Hook::Disciplines => ("disciplines", digest(Path::new(cumaru_dir()))),
-        Hook::Prompt => ("prompt", prompt(Path::new(cumaru_dir()))),
-        Hook::Session => (
+        Hook::Disciplines => ("disciplines", false, digest(&cumaru, &root)),
+        Hook::Prompt { kimi } => ("prompt", kimi, prompt(&cumaru, &root)),
+        Hook::Session { kimi } => (
             "session",
-            session(Path::new(cumaru_dir())).and_then(|body| body.map(with_tree).transpose()),
+            kimi,
+            session(&cumaru, &root).and_then(|body| {
+                body.map(|text| with_tree(text, &project_dir, &root))
+                    .transpose()
+            }),
         ),
     };
 
     match result {
-        Ok(Some(text)) => print!("{text}"),
+        Ok(Some(text)) => emit(kimi, label, &text),
         Ok(None) => {}
-        Err(error) => println!(
-            "cumaru hooks {label}: {}; no context emitted. Read .cumaru/disciplines/ manually.",
-            flatten(&error)
+        Err(error) => emit(
+            kimi,
+            label,
+            &format!(
+                "cumaru hooks {label}: {}; no context emitted. Read {root}/disciplines/ manually.",
+                flatten(&error)
+            ),
         ),
     }
 
     ExitCode::SUCCESS
+}
+
+/// Prints raw Markdown for Claude/Codex or a Kimi `hookSpecificOutput.additionalContext` envelope.
+fn emit(kimi: bool, label: &str, text: &str) {
+    if kimi {
+        let event = if label == "session" {
+            "SessionStart"
+        } else {
+            "UserPromptSubmit"
+        };
+        println!(
+            "{}",
+            serde_json::json!({
+                "hookSpecificOutput": {
+                    "hookEventName": event,
+                    "additionalContext": text,
+                }
+            })
+        );
+    } else {
+        print!("{text}");
+    }
 }
 
 /// Longest wait for the PreToolUse payload before the hook passes the tool call through.
@@ -112,11 +169,13 @@ fn stdin_payload() -> Option<String> {
     receiver.recv_timeout(STDIN_TIMEOUT).ok()?.ok()
 }
 
-/// Appends the captured root tree projection and validates the complete session budget.
-fn with_tree(body: String) -> Result<String, String> {
+/// Appends the root tree projection captured from `project_dir` and validates the complete session budget.
+fn with_tree(body: String, project_dir: &Path, root: &str) -> Result<String, String> {
     let binary = std::env::current_exe().map_err(|error| error.to_string())?;
     let tree = Command::new(binary)
         .args(["tree", "."])
+        .current_dir(project_dir)
+        .env(crate::config::ROOT_ENV, root)
         .stderr(Stdio::null())
         .output()
         .map_err(|error| format!("cannot run cumaru tree: {error}"))?;
@@ -174,13 +233,13 @@ fn installed(cumaru: &Path) -> Result<Option<Vec<(String, String)>>, String> {
     Ok(Some(files))
 }
 
-/// Builds the session payload: index first, then every other body, within budget.
-fn session(cumaru: &Path) -> Result<Option<String>, String> {
+/// Builds the session payload from `root`: index first, then every other body, within budget.
+fn session(cumaru: &Path, root: &str) -> Result<Option<String>, String> {
     let Some(mut files) = installed(cumaru)? else {
         return Ok(None);
     };
     if !files.iter().any(|(file, _)| file == "index.md") {
-        return Err("missing .cumaru/disciplines/index.md".into());
+        return Err(format!("missing {root}/disciplines/index.md"));
     }
     if !files.iter().any(|(file, _)| file != "index.md") {
         return Err("no installed disciplines".into());
@@ -190,8 +249,7 @@ fn session(cumaru: &Path) -> Result<Option<String>, String> {
     let mut output = String::new();
     for (file, text) in &files {
         output.push_str(&format!(
-            "\n## Discipline: {}disciplines/{file}\n\n{text}",
-            crate::config::dir_prefix()
+            "\n## Discipline: {root}/disciplines/{file}\n\n{text}"
         ));
     }
     if output.len() > SESSION_BUDGET {
@@ -204,15 +262,15 @@ fn session(cumaru: &Path) -> Result<Option<String>, String> {
     Ok(Some(output))
 }
 
-/// Builds the digest for an installed `.cumaru/`; absence of an installation yields no output.
-fn digest(cumaru: &Path) -> Result<Option<String>, String> {
+/// Builds the digest for an installed `root` tree; absence of an installation yields no output.
+fn digest(cumaru: &Path, root: &str) -> Result<Option<String>, String> {
     let Some(files) = installed(cumaru)? else {
         return Ok(None);
     };
 
     let mut disciplines = Vec::new();
     for (file, text) in files.iter().filter(|(file, _)| file != "index.md") {
-        disciplines.push(parse(file, text).map_err(|error| format!("{file}: {error}"))?);
+        disciplines.push(parse(file, text, root).map_err(|error| format!("{file}: {error}"))?);
     }
     if disciplines.is_empty() {
         return Err("no installed disciplines".into());
@@ -250,22 +308,22 @@ fn digest(cumaru: &Path) -> Result<Option<String>, String> {
     Ok(Some(output))
 }
 
-/// Prepends the validated kernel summary to the discipline digest within the same budget.
-fn prompt(cumaru: &Path) -> Result<Option<String>, String> {
-    let Some(disciplines) = digest(cumaru)? else {
+/// Prepends the validated kernel summary from `root` to the discipline digest within the same budget.
+fn prompt(cumaru: &Path, root: &str) -> Result<Option<String>, String> {
+    let Some(disciplines) = digest(cumaru, root)? else {
         return Ok(None);
     };
 
     let index = cumaru.join("index.md");
     if is_symlink(&index) || !index.is_file() {
-        return Err(".cumaru/index.md must be a regular file".into());
+        return Err(format!("{root}/index.md must be a regular file"));
     }
     let text = fs::read_to_string(&index).map_err(|error| format!("index.md: {error}"))?;
     let yaml = frontmatter(&text).map_err(|error| format!("index.md: {error}"))?;
     validate_summary(&yaml["summary"]).map_err(|error| format!("index.md: {error}"))?;
 
     let output = format!(
-        "Cumaru kernel (active every turn; reread .cumaru/index.md before acting on its topic): {}\n{disciplines}",
+        "Cumaru kernel (active every turn; reread {root}/index.md before acting on its topic): {}\n{disciplines}",
         yaml["summary"].as_str().unwrap_or_default()
     );
     if output.len() > DIGEST_BUDGET {
@@ -285,7 +343,7 @@ const READERS: [&str; 4] = ["cat", "head", "tail", "sed"];
 ///
 /// Parsing is conservative: malformed input, non-shell tools, in-place `sed`, and paths not
 /// spelled through a `.cumaru/` component all pass through untouched.
-fn pretool(input: &str) -> Option<String> {
+fn pretool(input: &str, root: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(input).ok()?;
     // Claude sends a string; Codex shells may send an argv array such as ["bash", "-lc", "..."].
     let command = match &value["tool_input"]["command"] {
@@ -322,7 +380,7 @@ fn pretool(input: &str) -> Option<String> {
         }
 
         for word in &words[1..] {
-            let prefix = crate::config::dir_prefix();
+            let prefix = format!("{root}/");
             let rel = word
                 .strip_prefix(prefix.as_str())
                 .or_else(|| word.split_once(&format!("/{prefix}")).map(|(_, rel)| rel));
@@ -353,8 +411,8 @@ fn pretool(input: &str) -> Option<String> {
     )
 }
 
-/// Extracts and validates the digest fields from one discipline's frontmatter.
-fn parse(file: &str, text: &str) -> Result<Discipline, String> {
+/// Extracts and validates the digest fields from one discipline's frontmatter under `root`.
+fn parse(file: &str, text: &str, root: &str) -> Result<Discipline, String> {
     let yaml = frontmatter(text)?;
     validate_summary(&yaml["summary"])?;
     validate_strictness(&yaml["strictness"])?;
@@ -372,7 +430,7 @@ fn parse(file: &str, text: &str) -> Result<Discipline, String> {
             .parse()
             .unwrap_or_default(),
         summary: yaml["summary"].as_str().unwrap_or_default().into(),
-        path: format!("{}disciplines/{file}", crate::config::dir_prefix()),
+        path: format!("{root}/disciplines/{file}"),
     })
 }
 
@@ -411,7 +469,7 @@ mod tests {
         discipline(&base, "kiss", "9/10");
         fs::write(base.join("disciplines/index.md"), "# Disciplines\n").unwrap();
 
-        let text = digest(&base).unwrap().unwrap();
+        let text = digest(&base, ".cumaru").unwrap().unwrap();
         let names: Vec<_> = text
             .lines()
             .skip(1)
@@ -428,7 +486,7 @@ mod tests {
     fn absent_installation_is_silent() {
         let base = project("absent");
 
-        assert_eq!(digest(&base.join("missing")), Ok(None));
+        assert_eq!(digest(&base.join("missing"), ".cumaru"), Ok(None));
 
         fs::remove_dir_all(base).unwrap();
     }
@@ -438,17 +496,17 @@ mod tests {
     fn rejects_incomplete_or_oversized_sets() {
         let base = project("invalid");
         assert!(
-            digest(&base)
+            digest(&base, ".cumaru")
                 .unwrap_err()
                 .contains("no installed disciplines")
         );
 
         fs::write(base.join("disciplines/bad.md"), "# no frontmatter\n").unwrap();
-        assert!(digest(&base).unwrap_err().contains("bad.md"));
+        assert!(digest(&base, ".cumaru").unwrap_err().contains("bad.md"));
         fs::remove_file(base.join("disciplines/bad.md")).unwrap();
 
         discipline(&base, "loose", "11/10");
-        assert!(digest(&base).unwrap_err().contains("strictness"));
+        assert!(digest(&base, ".cumaru").unwrap_err().contains("strictness"));
         fs::remove_file(base.join("disciplines/loose.md")).unwrap();
 
         for index in 0..500 {
@@ -458,7 +516,7 @@ mod tests {
                 "5/10",
             );
         }
-        assert!(digest(&base).unwrap_err().contains("budget"));
+        assert!(digest(&base, ".cumaru").unwrap_err().contains("budget"));
 
         fs::remove_dir_all(base).unwrap();
     }
@@ -470,7 +528,7 @@ mod tests {
         for entry in fs::read_dir(domains).unwrap() {
             let dir = entry.unwrap().path();
             if dir.join("disciplines").is_dir() {
-                let text = digest(&dir).unwrap().unwrap();
+                let text = digest(&dir, ".cumaru").unwrap().unwrap();
                 assert!(text.len() <= DIGEST_BUDGET, "{}", dir.display());
             }
         }
@@ -482,18 +540,18 @@ mod tests {
         let base = project("prompt");
         discipline(&base, FIRST, "10/10");
 
-        assert!(prompt(&base).unwrap_err().contains("index.md"));
+        assert!(prompt(&base, ".cumaru").unwrap_err().contains("index.md"));
         fs::write(
             base.join("index.md"),
             "---\nsummary: Load only what is declared and follow the output style.\n---\n",
         )
         .unwrap();
-        let text = prompt(&base).unwrap().unwrap();
+        let text = prompt(&base, ".cumaru").unwrap().unwrap();
         let lines: Vec<_> = text.lines().collect();
         assert!(lines[0].starts_with("Cumaru kernel"));
         assert!(lines[0].ends_with("follow the output style."));
         assert!(lines[1].starts_with("Cumaru disciplines"));
-        assert_eq!(prompt(&base.join("missing")), Ok(None));
+        assert_eq!(prompt(&base.join("missing"), ".cumaru"), Ok(None));
 
         fs::remove_dir_all(base).unwrap();
     }
@@ -505,7 +563,11 @@ mod tests {
         for entry in fs::read_dir(domains).unwrap() {
             let dir = entry.unwrap().path();
             if dir.join("disciplines").is_dir() {
-                assert!(prompt(&dir).unwrap().is_some(), "{}", dir.display());
+                assert!(
+                    prompt(&dir, ".cumaru").unwrap().is_some(),
+                    "{}",
+                    dir.display()
+                );
             }
         }
     }
@@ -521,9 +583,9 @@ mod tests {
         )
         .unwrap();
 
-        let error = digest(&base).unwrap_err();
+        let error = digest(&base, ".cumaru").unwrap_err();
         assert!(error.contains("control characters"));
-        assert!(session(&base).is_err());
+        assert!(session(&base, ".cumaru").is_err());
         assert_eq!(flatten("a\nb\u{7f}"), "a?b?");
 
         fs::remove_dir_all(base).unwrap();
@@ -536,6 +598,7 @@ mod tests {
             pretool(
                 &serde_json::json!({"tool_name": "Bash", "tool_input": {"command": command}})
                     .to_string(),
+                ".cumaru",
             )
         };
 
@@ -558,10 +621,10 @@ mod tests {
         assert!(call("cumaru get a.md:1,4").is_none());
         assert!(call("rg cat .cumaru/a.md").is_none());
         let argv = serde_json::json!({"tool_name": "Bash", "tool_input": {"command": ["bash", "-lc", "cat .cumaru/a.md"]}});
-        assert!(pretool(&argv.to_string()).is_some());
+        assert!(pretool(&argv.to_string(), ".cumaru").is_some());
 
-        assert!(pretool("not json").is_none());
-        assert!(pretool(r#"{"tool_input":{"file_path":".cumaru/a.md"}}"#).is_none());
+        assert!(pretool("not json", ".cumaru").is_none());
+        assert!(pretool(r#"{"tool_input":{"file_path":".cumaru/a.md"}}"#, ".cumaru").is_none());
     }
 
     /// Emits the index first, then bodies in C order, and fails atomically over budget.
@@ -571,15 +634,15 @@ mod tests {
         discipline(&base, "b", "5/10");
         discipline(&base, "a", "5/10");
 
-        assert!(session(&base).unwrap_err().contains("index.md"));
+        assert!(session(&base, ".cumaru").unwrap_err().contains("index.md"));
         fs::write(base.join("disciplines/index.md"), "INDEX\n").unwrap();
-        let text = session(&base).unwrap().unwrap();
+        let text = session(&base, ".cumaru").unwrap().unwrap();
         let index = text.find("index.md").unwrap();
         assert!(index < text.find("/a.md").unwrap());
         assert!(text.find("/a.md").unwrap() < text.find("/b.md").unwrap());
 
         fs::write(base.join("disciplines/big.md"), "x".repeat(SESSION_BUDGET)).unwrap();
-        assert!(session(&base).unwrap_err().contains("budget"));
+        assert!(session(&base, ".cumaru").unwrap_err().contains("budget"));
 
         fs::remove_dir_all(base).unwrap();
     }

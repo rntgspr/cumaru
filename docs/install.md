@@ -23,7 +23,7 @@ Contributor setup and build instructions live in [HOW_TO_DEV.md](../HOW_TO_DEV.m
 ## Usage
 
 ```text
-cumaru install [agent <none|claude|codex|opencode>] [--domain <name>]
+cumaru install [agent <none|claude|codex|kimi|opencode>] [--domain <name>]
 ```
 
 | Option | Default | Description |
@@ -36,7 +36,10 @@ after adoption with `cumaru update skills <agent> --with <skill> --apply`.
 
 The install location is `.cumaru/` at the project root. Instructions,
 skills, and supported commands use the paths in
-[`agent-adapters.md`](agent-adapters.md).
+[`agent-adapters.md`](agent-adapters.md). Selecting `agent kimi` also merges
+three Cumaru `[[hooks]]` tables into user-level `$KIMI_CODE_HOME/config.toml`
+(default `~/.kimi-code/config.toml`), gated per project by
+`.kimi-code/cumaru-adapter`.
 
 ### Renaming the tree
 
@@ -72,16 +75,18 @@ environment. Shipped domain texts, skills, and most diagnostics still say
 5. **Installs skills** — copies the domain's `cumaru-*` skills into the
    selected adapter's native skill directory, keeping existing skill folders.
 6. **Wires durable instructions** — `.cumaru/index.md`, `.cumaru/domain.md`, the
-   discipline index, and every installed discipline. Claude and Codex receive a
-   fallback pointer to the disciplines in their managed block, since their
-   bodies arrive through the session hook; Generic receives materialized
+   discipline index, and every installed discipline. Claude, Codex, and Kimi
+   receive a fallback pointer to the disciplines in their managed block, since
+   their bodies arrive through the session hook; Generic receives materialized
    discipline bodies, and OpenCode receives its native instructions glob.
    Existing files are merged, never overwritten.
-7. **Registers the hooks** — Claude and Codex only: `SessionStart`,
-   `UserPromptSubmit`, and a Bash `PreToolUse` entry. See
+7. **Registers the hooks** — Claude and Codex in project JSON; Kimi as three
+   `[[hooks]]` tables in user-level `$KIMI_CODE_HOME/config.toml` (default
+   `~/.kimi-code/config.toml`): `SessionStart`, `UserPromptSubmit`, and a Bash
+   `PreToolUse` entry. See
    [`agent-adapters.md`](agent-adapters.md#context-bootstrap).
 8. **Installs command launchers** — Generic and OpenCode only, when absent.
-   Claude and Codex invoke the skills directly.
+   Claude, Codex, and Kimi invoke the skills directly.
 9. **Prints next steps** — points at `domain.md`, `config.yaml`, and
    `cumaru doctor`. It does not run doctor or bootstrap.
 
@@ -147,8 +152,8 @@ main HEAD before mutation.
 
 ## Available slash commands
 
-Generic (`none`) and OpenCode receive command launchers; Claude and Codex invoke
-the skills directly.
+Generic (`none`) and OpenCode receive command launchers; Claude, Codex, and Kimi
+invoke the skills directly.
 
 **Universal** (authored in `__base/commands/cumaru/`, mirrored verbatim into every domain):
 - `/cumaru:doctor`, `/cumaru:flow`, `/cumaru:update`, `/cumaru:refs`, `/cumaru:search`, `/cumaru:summarize`, `/cumaru:role <role>`, `/cumaru:discipline <name> <file>` — universal launchers with no domain-specific recipe content. In OpenCode, use `/cumaru/role <role>` and `/cumaru/discipline <name> <file>`.

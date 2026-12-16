@@ -17,12 +17,16 @@ cumaru update agent <agent> [--apply|--clear]
 cumaru update skills|commands|agent --clear
 ```
 
-`<agent>` is `none`, `claude`, `codex`, or `opencode`. Install and refresh
+`<agent>` is `none`, `claude`, `codex`, `kimi`, or `opencode`. Install and refresh
 forms are previews unless `--apply` is present. `--clear` is the explicit
 exception: it removes the selected Cumaru artifacts immediately after the Git
 recovery check and does not require `--apply`. With an agent it is scoped to
 that adapter; without one it clears that artifact surface across every
-supported adapter. `--apply` and `--clear` are mutually exclusive.
+supported adapter. `--apply` and `--clear` are mutually exclusive. For `kimi`,
+apply merges the three Cumaru `[[hooks]]` tables into user-level
+`$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`), preserving
+unrelated settings and hooks; `--clear` removes only the project's Kimi marker,
+instructions, and skills while retaining the shared global hook rules.
 
 ## Selectors
 
@@ -119,8 +123,8 @@ General update never changes agent artifacts. Refresh requires an explicit
 adapter:
 
 - `skills <agent>` replaces and prunes only Cumaru-owned `cumaru-*` skills.
-- `commands <agent>` applies to Generic (`none`) and OpenCode; Claude and Codex
-  invoke skills directly and reject it.
+- `commands <agent>` applies to Generic (`none`) and OpenCode; Claude, Codex,
+  and Kimi invoke skills directly and reject it.
 - `agent <agent>` refreshes skills, supported commands, instructions, and hooks,
   preserving unrelated native entries.
 

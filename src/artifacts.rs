@@ -20,6 +20,59 @@ pub(crate) struct Change {
     pub(crate) original: Option<Vec<u8>>,
     pub(crate) content: Option<Vec<u8>>,
     pub(crate) executable: bool,
+    /// Resolved user-level path when the change targets a file outside the project (Kimi `config.toml`).
+    pub(crate) external: Option<std::path::PathBuf>,
+}
+
+/// Reads a regular user-level file without following symlinks.
+pub(crate) fn read_external(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => fs::read(path).map(Some).map_err(|e| e.to_string()),
+        Ok(_) => Err(format!(
+            "managed target is not a regular file: {}",
+            path.display()
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Reads the current bytes of a planned change from its project or user-level destination.
+pub(crate) fn read_change(project: &Path, change: &Change) -> Result<Option<Vec<u8>>, String> {
+    match &change.external {
+        Some(path) => read_external(path),
+        None => read(project, &change.path),
+    }
+}
+
+/// Plans the user-level Kimi `config.toml` hook merge, keeping its original bytes for preflight.
+pub(crate) fn plan_kimi_config(changes: &mut BTreeMap<String, Change>) -> Result<(), String> {
+    let external = adapter::kimi_config_path()?;
+    let before = read_external(&external)?;
+    let existing = before
+        .as_deref()
+        .map(std::str::from_utf8)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let output = adapter::kimi_hooks(existing)?;
+    if before.as_deref() == Some(output.as_bytes()) {
+        return Ok(());
+    }
+    let path = format!("{} (user-wide Kimi hooks)", external.display());
+    if changes.contains_key(&path) {
+        return Err(format!("conflicting planned changes: {path}"));
+    }
+    changes.insert(
+        path.clone(),
+        Change {
+            path,
+            original: before,
+            content: Some(output.into_bytes()),
+            executable: false,
+            external: Some(external),
+        },
+    );
+    Ok(())
 }
 
 /// Reads a safe regular managed file without following symlinks or accepting special files.
@@ -55,6 +108,7 @@ pub(crate) fn add(
             original,
             content,
             executable,
+            external: None,
         },
     );
     Ok(())
@@ -214,16 +268,22 @@ pub(crate) fn clear_plan(
                 change.content = None;
             }
         }
+        if target == Adapter::Kimi && read(project, adapter::KIMI_MARKER)?.is_some() {
+            add(project, changes, adapter::KIMI_MARKER.into(), None, false)?;
+        }
     }
     Ok(())
 }
 
 /// Writes or removes one preflighted file directly, preserving existing permissions and detecting edits.
 pub(crate) fn publish(project: &Path, change: &Change) -> Result<(), String> {
-    if read(project, &change.path)? != change.original {
+    if read_change(project, change)? != change.original {
         return Err(format!("file changed before publication: {}", change.path));
     }
-    let path = paths::project_destination(project, &change.path)?;
+    let path = match &change.external {
+        Some(path) => path.clone(),
+        None => paths::project_destination(project, &change.path)?,
+    };
     if let Some(content) = &change.content {
         fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         let mut options = OpenOptions::new();

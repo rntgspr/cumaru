@@ -438,7 +438,7 @@ fn validate_workflows(project: &Path, config: &Yaml) -> Result<(), String> {
             let skill = value["skill"]
                 .as_str()
                 .ok_or("workflow skill must be a string")?;
-            let installed = [".agents/skills", ".claude/skills"]
+            let installed = [".agents/skills", ".claude/skills", ".kimi-code/skills"]
                 .iter()
                 .any(|directory| {
                     paths::project_destination(project, &format!("{directory}/{skill}/SKILL.md"))
@@ -559,6 +559,7 @@ fn instruction_issues(project: &Path, files: &BTreeMap<String, String>) -> Vec<S
         Adapter::None,
         Adapter::Claude,
         Adapter::Codex,
+        Adapter::Kimi,
         Adapter::Opencode,
     ] {
         let rel = adapter.instructions().unwrap_or("opencode.json");

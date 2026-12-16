@@ -31,8 +31,9 @@ cumaru uninstall [-y|--yes]
    footprint it prints `Nothing to uninstall.` and succeeds.
 4. **Removes framework commands and skills** — files under `cumaru-*` skill
    directories (including hidden resources) and the `commands/cumaru/`
-   namespaces, in `.agents/` (Generic, Codex, OpenCode), `.claude/`, and
-   `.opencode/`. Opt-ins and adopter skills or commands remain.
+   namespaces, in `.agents/` (Generic, Codex, OpenCode), `.claude/`,
+   `.kimi-code/`, and `.opencode/`, plus the Kimi project marker
+   `.kimi-code/cumaru-adapter`. Opt-ins and adopter skills or commands remain.
 5. **Strips durable instructions** — removes the marked block from the native
    Markdown file, or Cumaru's exact entries from `opencode.json.instructions`.
    A Markdown file is deleted only when install created it and nothing else
@@ -41,7 +42,11 @@ cumaru uninstall [-y|--yes]
    `UserPromptSubmit`, and `PreToolUse` entries from `.claude/settings.json` or
    `.codex/hooks.json`. Unrelated hooks (for example a `Stop` entry), other
    keys, and other entries are preserved; a changed JSON file is deleted only
-   when empty.
+   when empty. The shared user-level Kimi `[[hooks]]` tables in
+   `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`) are
+   **retained** so other projects keep working; without a project's
+   `.kimi-code/cumaru-adapter` marker they are silent no-ops, and you can
+   remove those three tables manually if you no longer use Kimi with Cumaru.
 7. **Removes the install tree** — rechecks the snapshot, then deletes the
    entire `.cumaru/` directory. Adapter directories and empty namespaces may
    remain.

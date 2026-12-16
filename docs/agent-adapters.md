@@ -10,6 +10,7 @@ artifacts are addressed explicitly by each update command.
 | `none` | `.agents/AGENTS.md` | `.agents/skills/cumaru-*` | `.agents/commands/cumaru/` | none |
 | `claude` | `CLAUDE.md` | `.claude/skills/cumaru-*` | Native skills; no project command directory | `.claude/settings.json` |
 | `codex` | `AGENTS.md` | `.agents/skills/cumaru-*` | Native skills; no project command directory | `.codex/hooks.json` |
+| `kimi` | `.kimi-code/AGENTS.md` | `.kimi-code/skills/cumaru-*` | Native skills (`/skill:cumaru-*`); no project command directory | `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`) |
 | `opencode` | `opencode.json.instructions` | `.agents/skills/cumaru-*` | `.opencode/commands/cumaru/` | none |
 
 Adapters may coexist. `doctor` only reports whether one complete instruction
@@ -20,7 +21,7 @@ Every shipped slash command is a thin launcher for a required namesake skill:
 `skills/cumaru-<name>/SKILL.md`. The skill is the only workflow source. Source
 domain validation rejects commands without that skill before install or update.
 Generic and OpenCode receive the same launcher content in their command
-directories; Claude and Codex invoke the skills directly.
+directories; Claude, Codex, and Kimi invoke the skills directly.
 
 ## Context bootstrap
 
@@ -37,7 +38,7 @@ reload changes context only and never writes active-role state.
 
 1. **`.cumaru/index.md`, `.cumaru/domain.md`, and `.cumaru/disciplines/*.md`**
    load eagerly, with the discipline index before discipline bodies where the
-   adapter exposes deterministic file order. Claude and Codex, which have hooks, keep only a
+   adapter exposes deterministic file order. Claude, Codex, and Kimi, which have hooks, keep only a
    fallback pointer to the disciplines in the managed `CUMARU-HOOK`; Generic
    receives their bodies inside it; OpenCode uses its native instructions glob. `domain.md` must be
    eager because it carries the pillars, roles, and the execution-discipline
@@ -109,6 +110,62 @@ they rely on the ordered instruction prose alone. OpenCode's plugin API exposes
 point is `experimental.session.compacting`; a `session.start` hook is still an
 open upstream proposal. Those two adapters gain the hook when it lands.
 
+### Kimi Code CLI hooks (user-wide config, project-gated)
+
+Kimi Code CLI discovers project skills in `.kimi-code/skills/` and project
+instructions in `.kimi-code/AGENTS.md`, but it loads hook rules **only** from the
+user-level `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`),
+never from a project file. Cumaru writes the Kimi bootstrap block to
+`.kimi-code/AGENTS.md` and **never edits or removes the root `AGENTS.md`**, so
+Codex and Kimi can coexist in the same project without overwriting each other's
+instructions. Installing or refreshing the `kimi` adapter merges three
+`[[hooks]]` tables into the global TOML file (existing inline `hooks = [...]`
+arrays are preserved and normalized):
+
+```toml
+[[hooks]]
+event = "SessionStart"
+matcher = "startup|resume"
+command = "cumaru hooks session --kimi"
+
+[[hooks]]
+event = "UserPromptSubmit"
+command = "cumaru hooks prompt --kimi"
+
+[[hooks]]
+event = "PreToolUse"
+matcher = "Bash"
+command = "cumaru hooks pretool --kimi"
+```
+
+- **Preservation:** the merge edits `[[hooks]]` through a TOML document parser,
+  keeping your comments, model/provider settings, and unrelated hook rules
+  intact. Re-applying is idempotent. Malformed TOML fails before any project
+  file is written.
+- **Project gate and per-project root:** Kimi install/apply writes the marker
+  `.kimi-code/cumaru-adapter`, recording that project's framework tree as
+  `root = .cumaru` (or the active `CUMARU_ROOT`). The global commands stay
+  tree-agnostic (no baked-in `CUMARU_ROOT=` prefix), so installing a second
+  project with a custom root never breaks the first. With `--kimi`, `cumaru
+  hooks session`, `cumaru hooks prompt`, and `cumaru hooks pretool` do nothing
+  unless that marker exists in the working directory; they resolve the tree
+  from `CUMARU_ROOT` if set, then the marker's `root =` line. In a marked
+  project the session and prompt hooks wrap the payload in Kimi's
+  `hookSpecificOutput.additionalContext` JSON field (Kimi ignores plain stdout
+  for context injection), and `pretool` returns the `permissionDecision: "deny"`
+  JSON contract Kimi expects.
+- **Shared ownership:** all marked projects on the machine share the same three
+  global hook rules. `cumaru update agent kimi --clear` and `cumaru uninstall`
+  remove only the project's marker, `.kimi-code/AGENTS.md` block, and skills;
+  they **never remove the shared global `[[hooks]]`**, which become silent
+  no-ops once no marker is present. To retire the global rules completely,
+  delete the three Cumaru `[[hooks]]` tables from `config.toml` manually.
+  Clear/uninstall never touches a root `AGENTS.md` on the Kimi side; when a
+  root `AGENTS.md` exists and was not otherwise modified in the same run, the
+  CLI prints a note on stderr confirming it was left untouched.
+- **Reload:** with Kimi's default file watching, edits to `config.toml` apply to
+  running sessions automatically; otherwise run `/reload`.
+
 ## Install and switch
 
 ```bash
@@ -116,6 +173,7 @@ cumaru install
 cumaru install agent claude
 cumaru install agent codex
 cumaru install agent opencode
+cumaru install agent kimi             # also merges user-wide ~/.kimi-code/config.toml hooks
 
 cumaru update agent opencode --apply  # install the complete OpenCode set
 cumaru update skills claude --apply   # install Claude skills only
@@ -164,3 +222,6 @@ Nested command files remain nested. For example,
 - [OpenCode rules and custom instructions](https://opencode.ai/docs/rules/)
 - [OpenCode commands](https://opencode.ai/docs/commands/)
 - [OpenCode agent skills](https://opencode.ai/docs/skills/)
+- [Kimi Code CLI agent skills](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html)
+- [Kimi Code CLI hooks](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html)
+- [Kimi Code CLI configuration files](https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html)
