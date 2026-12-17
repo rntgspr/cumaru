@@ -20,6 +20,25 @@ Before repository work, follow the startup policy in
 [durable-memory/index.md](durable-memory/index.md). Load specifications on demand rather than
 reading the entire memory tree.
 
+## Repository context hooks
+
+Codex and Claude register `SessionStart` and `UserPromptSubmit` in their
+checked-in project configuration. Both use the same loader for the full
+startup set and the per-prompt discipline digest.
+
+Kimi Code CLI reads hook rules from user configuration. Generate this
+checkout's two `[[hooks]]` blocks with Bash and `jq`:
+
+```bash
+bash .kimi-code/hooks/load-context.sh config
+```
+
+Add the generated entries once to `${KIMI_CODE_HOME:-$HOME/.kimi-code}/config.toml`,
+keeping any existing hooks. The commands are pinned to this checkout and emit
+context only within its Git root. If the checkout moves, replace those two
+entries with freshly generated ones. See the
+[Kimi Code hook contract](https://github.com/MoonshotAI/kimi-code/blob/main/docs/en/customization/hooks.md).
+
 ## Architecture
 
 The CLI is native Rust. `src/main.rs` parses and dispatches commands;

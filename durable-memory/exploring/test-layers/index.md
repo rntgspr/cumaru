@@ -19,7 +19,7 @@ this exploration only tracks placement and gaps.
 | Release smoke (`--version`, `help`, no ELF interpreter, ARM64 baseline QEMU) | 5 targets | Deterministic | No | `build` job | No |
 | Encoder inference smoke (`cached_encoder_smoke`) | 1 test, `bge-micro-v2` only | Deterministic given pinned weights | No | No (`#[ignore]`) | Manual, needs `CUMARU_TEST_MODEL_ASSETS` |
 | Encoder benchmark ([`bench.sh`](../encoder-catalog/bench.sh)) | 11 models, 22 queries | Ranking quality, judged | No | No | Manual |
-| LLM comprehension bench (`tests/llms/`) | 11 scenarios | Pass rates over repeats | No | No | Manual, user-run only |
+| LLM comprehension bench (`tests/llms/`) | 13 scenarios | Pass rates over repeats | No | No | Manual, user-run only |
 | Manual bench | Real project reinstall | Human-judged | No | No | Per [testing spec](../../specs/testing.md#manual-bench) |
 
 `tests/run.sh` selects `tests/native` plus the eight legacy contract suites; CI

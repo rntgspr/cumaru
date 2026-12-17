@@ -162,7 +162,7 @@ Describe 'documented CLI contracts'
     The contents of file "$index" should include 'emit none of the selected file bodies'
     The contents of file "$index" should include 'Specifications are current reference material selected on demand'
     The contents of file "$index" should include 'history are historical or task-scoped material'
-    The contents of file "$index" should include '`.codex/hooks/load-context.sh`'
+    The contents of file "$index" should include '`.agents/scripts/load-context.sh`'
     The contents of file "$index" should not include '@./specs/*.md'
   End
 

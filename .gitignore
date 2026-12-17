@@ -8,7 +8,10 @@ AGENTS.md
 .claude/*
 !.claude/settings.json
 !.claude/hooks/
-.agents
+/.agents/*
+!/.agents/scripts/
+/.agents/scripts/*
+!/.agents/scripts/load-context.sh
 .codex/*
 !.codex/hooks.json
 !.codex/hooks/

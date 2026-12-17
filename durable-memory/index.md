@@ -18,8 +18,9 @@ selected files' byte sizes. A context emitter must resolve and validate the
 whole set first, then report the selected file count and total byte count. If a
 mandatory file is missing or the total exceeds the budget, it must diagnose the
 complete-set failure and emit none of the selected file bodies; truncation and
-partial context are forbidden. The emitter is `.codex/hooks/load-context.sh`
-(the Claude hook wraps it), and both adapters receive byte-identical payloads.
+partial context are forbidden. The emitter is `.agents/scripts/load-context.sh`.
+Codex and Claude link to it, and Kimi Code encodes its output as hook context. See
+[repository hooks](../HOW_TO_DEV.md#repository-context-hooks) for registration.
 
 Specifications are current reference material selected on demand from the
 catalog below. Review issues, todo records, working notes, templates, and Git

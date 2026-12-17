@@ -1,15 +1,16 @@
 Include tests/native/helpers.sh
 
-# The repository-local context loader (.codex/hooks/load-context.sh, wrapped by .claude/hooks) emits the
+# The shared loader (.agents/scripts/load-context.sh) emits the
 # durable-memory startup set deterministically and atomically; only its emitted text is tested here.
 
 # Builds a disposable Git repository holding the loader and a small startup set.
 loader_setup() {
   native_setup
   REPO="$NATIVE_TMP/repo"
-  mkdir -p "$REPO/.codex/hooks" "$REPO/.claude/hooks" "$REPO/durable-memory/disciplines" "$REPO/durable-memory/specs" "$REPO/nested/deeper"
-  cp "$REPO_ROOT/.codex/hooks/load-context.sh" "$REPO/.codex/hooks/"
-  cp "$REPO_ROOT/.claude/hooks/load-context.sh" "$REPO/.claude/hooks/"
+  mkdir -p "$REPO/.agents/scripts" "$REPO/.codex/hooks" "$REPO/.claude/hooks" "$REPO/durable-memory/disciplines" "$REPO/durable-memory/specs" "$REPO/nested/deeper"
+  cp "$REPO_ROOT/.agents/scripts/load-context.sh" "$REPO/.agents/scripts/"
+  cp -P "$REPO_ROOT/.codex/hooks/load-context.sh" "$REPO/.codex/hooks/"
+  cp -P "$REPO_ROOT/.claude/hooks/load-context.sh" "$REPO/.claude/hooks/"
   printf '# Index\n' > "$REPO/durable-memory/index.md"
   printf '# Advisor\n' > "$REPO/durable-memory/advisor_mode.md"
   for name in b_rule a_rule Z_rule; do
@@ -44,7 +45,7 @@ durable-memory/disciplines/b_rule.md"
     The output should not include 'On demand'
   End
 
-  It 'emits identical text from the root, a nested directory, and the Claude wrapper'
+  It 'emits identical text from the root, a nested directory, and the Claude link'
     same() {
       root=$(load . session) && nested=$(load nested/deeper session) &&
         wrapped=$(cd "$REPO/nested" && /bin/bash "$REPO/.claude/hooks/load-context.sh" session) &&
