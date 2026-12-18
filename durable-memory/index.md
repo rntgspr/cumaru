@@ -50,6 +50,7 @@ mandatory framework order.
 - [Agent adapters](specs/agent-adapters.md) — native artifacts, bootstrap order, hooks, and switching.
 - [Install and upgrade](specs/install-upgrade.md) — project installation and destructive global upgrade.
 - [Coverage](specs/coverage.md) — source-reference coverage modes, buckets, and strict gate.
+- [Feedback](specs/feedback.md) — bounded agent feedback through `cumaru feedback`, client and server limits, expiring Redis inbox.
 - [Testing](specs/testing.md) — ShellSpec suite, CI, isolation, manual bench, and upgrade exception.
 - [Skill CLI contracts](specs/skill-cli-contracts.md) — native compatibility review, shipped recipe inventory, and verification boundaries.
 - [Sync domain kernel](specs/sync-domain-kernel.md) — maintenance script that mirrors universal `__base` artifacts into every shipped domain.

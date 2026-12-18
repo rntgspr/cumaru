@@ -126,11 +126,13 @@ bash tests/run.sh
 - `domains/__base/skills/cumaru-update/SKILL.md`
 - `domains/__base/skills/cumaru-refs/SKILL.md`
 - `domains/__base/skills/cumaru-summarize/SKILL.md`
+- `domains/__base/skills/cumaru-feedback/SKILL.md`
 - `domains/__base/skills/cumaru-role/SKILL.md`
 - `domains/__base/commands/cumaru/doctor.md`
 - `domains/__base/commands/cumaru/update.md`
 - `domains/__base/commands/cumaru/refs.md`
 - `domains/__base/commands/cumaru/summarize.md`
+- `domains/__base/commands/cumaru/feedback.md`
 - `domains/__base/commands/cumaru/role.md`
 - `domains/__base/disciplines/cumaru-first.md`
 
