@@ -221,7 +221,8 @@ fn read_last(path: &Path) -> Option<u64> {
 /// Stores this attempt as the start of the next minimum interval.
 fn write_last(path: &Path, now: u64) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
 
     fs::write(path, format!("{now}\n")).map_err(|e| format!("cannot write {}: {e}", path.display()))
@@ -230,7 +231,8 @@ fn write_last(path: &Path, now: u64) -> Result<(), String> {
 /// Rewrites the log with the pruned window plus this send.
 fn record(log: &Path, recent: &[u64], now: u64) -> Result<(), String> {
     if let Some(parent) = log.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
     let mut lines: String = recent.iter().map(|stamp| format!("{stamp}\n")).collect();
     lines.push_str(&format!("{now}\n"));
