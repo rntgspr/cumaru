@@ -16,7 +16,7 @@ tag 0.10.0 keeps them for reference. Legacy ShellSpec scenarios remain as input 
 the later test port, without a supported Bash CLI invocation. `src/install.sh`
 is the native binary installer; its public URL also serves legacy Bash upgrades.
 The Rust CLI implements 18 command families, one per CLI help entry: `version`,
-`tree`, `map`, `get`, `fs`, `tag`, `coverage`, `doctor`, `install`, `uninstall`, `bootstrap`, `migrate`, `update`, `upgrade`, `help`, `hooks`, `context`, and `model`, with no claim of complete Bash parity.
+`tree`, `map`, `get`, `fs`, `tag`, `coverage`, `doctor`, `install`, `uninstall`, `bootstrap`, `migrate`, `update`, `upgrade`, `help`, `hooks`, `feedback`, `context`, and `model`, with no claim of complete Bash parity.
 The [context and models contract](context.md) owns optional external encoder
 packages, offline ranking, the lightweight fallback, and their verification limits.
 
@@ -80,6 +80,7 @@ the rename to `fs`, not a remaining command implementation.
 | `uninstall` | All stateless adapters; owned native cleanup; confirmed removal of the complete project tree. |
 | `version`, `upgrade` | Build identity plus installed/latest domain config and drift report against main; binary-only global installation as `cumaru`. |
 | `help` | Offline local CLI help; explicit domain discovery uses the network. |
+| `feedback` | One bounded message (32 to 1024 chars, optional `--kind` of `error`, `idea`, or `feedback` (default `feedback`), 10 sends per rolling hour in `~/.cumaru/feedback.log`) posted through `curl` with 5 s max; `CUMARU_FEEDBACK=off` disables, `CUMARU_FEEDBACK_URL` overrides the endpoint. See [feedback plan](../plans/feedback.md). |
 
 The canonical native execution details live in this file. Capability
 specifications own each command's active contract and record its deltas from

@@ -181,6 +181,7 @@ ranking while retaining the package; pull verifies and re-enables it. See [conte
 | `cumaru migrate` | Print the current read-only, LLM-executed migration instructions |
 | `cumaru bootstrap` | Print the read-only post-install bootstrap steps for the installed domain |
 | `cumaru version` | Print binary identity and installed/latest domain config version and drift against main HEAD; read-only |
+| `cumaru feedback` | Send one bounded message (32 to 1024 chars, 10 per hour; `--kind` error, idea, or feedback, default feedback) about Cumaru to the maintainer inbox; `--dry-run` prints the payload |
 | `cumaru help` | Show the complete command catalog |
 | `cumaru help domains` | List installable domains; this is not a `domains` subcommand |
 

@@ -2,6 +2,7 @@ pub mod bootstrap;
 pub mod context;
 pub mod coverage;
 pub mod doctor;
+pub mod feedback;
 pub mod fs;
 pub mod get;
 pub mod help;

@@ -90,6 +90,7 @@ reference route for its full current contract.
 | `cumaru migrate` | Print the required direct migration instructions without writes. | `cumaru migrate --help` |
 | `cumaru bootstrap` | Print post-install bootstrap steps for the installed domain without writes. | `cumaru bootstrap --help` |
 | `cumaru version` | Read-only CLI build version; inside a project, also installed domain/config integer and latest config, status, and drift at main HEAD. | `cumaru version --help` |
+| `cumaru feedback` | Send one bounded error, idea, or feedback message (32 to 1024 chars) about Cumaru through the `cumaru-feedback` skill; `--dry-run` sends nothing, `CUMARU_FEEDBACK=off` disables. | `cumaru feedback --help` |
 | `cumaru help` | Show the top-level command catalog. | `cumaru help` |
 | `cumaru help domains` | List installable domains; a help topic, not a `domains` subcommand. | `cumaru help domains` |
 

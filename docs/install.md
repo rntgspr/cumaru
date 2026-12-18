@@ -122,6 +122,7 @@ A domain is discoverable once `domains/<name>/config.yaml` exists on `main`;
 - `cumaru-doctor`, `cumaru-flow`, `cumaru-update`, `cumaru-summarize`, and `cumaru-role` —
   multi-step orchestration carried by `SKILL.md`.
 - `cumaru-refs` — spec↔code reference coverage: closes the gaps `cumaru coverage` reports by wiring source files into spec `reference` tables.
+- `cumaru-feedback` — reports Cumaru friction, bugs, or ideas during work, sent only through bounded `cumaru feedback`.
 
 `cumaru-summarize` is limited to explicit `.cumaru` `summary:` frontmatter
 maintenance. General requests to summarize text, documentation, or conversation
@@ -156,7 +157,7 @@ Generic (`none`) and OpenCode receive command launchers; Claude, Codex, and Kimi
 invoke the skills directly.
 
 **Universal** (authored in `__base/commands/cumaru/`, mirrored verbatim into every domain):
-- `/cumaru:doctor`, `/cumaru:flow`, `/cumaru:update`, `/cumaru:refs`, `/cumaru:search`, `/cumaru:summarize`, `/cumaru:role <role>`, `/cumaru:discipline <name> <file>` — universal launchers with no domain-specific recipe content. In OpenCode, use `/cumaru/role <role>` and `/cumaru/discipline <name> <file>`.
+- `/cumaru:doctor`, `/cumaru:flow`, `/cumaru:update`, `/cumaru:refs`, `/cumaru:feedback`, `/cumaru:search`, `/cumaru:summarize`, `/cumaru:role <role>`, `/cumaru:discipline <name> <file>` — universal launchers with no domain-specific recipe content. In OpenCode, use `/cumaru/role <role>` and `/cumaru/discipline <name> <file>`.
 
 Every command requires `skills/cumaru-<name>/SKILL.md`. Its body places
 `$ARGUMENTS` before the skill invocation and contains no workflow recipe;

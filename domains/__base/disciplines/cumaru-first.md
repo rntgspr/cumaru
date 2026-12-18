@@ -45,6 +45,7 @@ not through `.cumaru/skills/`.
 | Replace the global CLI | `cumaru upgrade`; `--check` only compares release tags. |
 | Enable encoder ranking | `cumaru model list`, then `cumaru model pull <catalog-name>`. |
 | Restore lightweight ranking | `cumaru model release`; cached model files remain available for the next pull. |
+| Report an error, an idea, or feedback about Cumaru itself | The `cumaru-feedback` skill, which sends only through `cumaru feedback`. |
 | Learn exact flags | `cumaru help <command>`. |
 
 `model pull` downloads and enables one closed catalog entry in `~/.cumaru/<name>/`, verified by

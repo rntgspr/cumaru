@@ -22,8 +22,8 @@ const SPONSOR: &str = "you can sponsor this project at: https://github.com/spons
 
 /// Installed adopter identity read from `.cumaru/config.yaml`.
 #[derive(Debug, PartialEq)]
-struct Installed {
-    domain: String,
+pub(crate) struct Installed {
+    pub(crate) domain: String,
     version: i64,
 }
 
@@ -112,7 +112,7 @@ fn compare(local: &str, remote: &str) -> Result<String, String> {
 }
 
 /// Reads the adopter identity when `.cumaru/` exists; absence is not an error, a present but unsafe or malformed adopter is.
-fn installed(cumaru: &Path) -> Result<Option<Installed>, String> {
+pub(crate) fn installed(cumaru: &Path) -> Result<Option<Installed>, String> {
     if fs::symlink_metadata(cumaru).is_err() {
         return Ok(None);
     }

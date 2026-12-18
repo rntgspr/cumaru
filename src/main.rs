@@ -82,6 +82,9 @@ enum Command {
 
     /// Print deterministic offline context payloads for native agent hooks.
     Hooks(commands::hooks::HooksArgs),
+
+    /// Send one bounded feedback message about Cumaru to the maintainer inbox.
+    Feedback(commands::feedback::FeedbackArgs),
 }
 
 /// Entry point for the Rust Cumaru CLI; parses argv, runs the selected subcommand, and returns its exit code.
@@ -113,6 +116,7 @@ fn main() -> ExitCode {
         Some(Command::Fs(args)) => commands::fs::run(args),
         Some(Command::Upgrade(args)) => commands::upgrade::run(args),
         Some(Command::Hooks(args)) => commands::hooks::run(args),
+        Some(Command::Feedback(args)) => commands::feedback::run(args),
         None => commands::doctor::run(commands::doctor::DoctorArgs::default()),
     }
 }
