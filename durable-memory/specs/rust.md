@@ -80,7 +80,7 @@ the rename to `fs`, not a remaining command implementation.
 | `uninstall` | All stateless adapters; owned native cleanup; confirmed removal of the complete project tree. |
 | `version`, `upgrade` | Build identity plus installed/latest domain config and drift report against main; binary-only global installation as `cumaru`. |
 | `help` | Offline local CLI help; explicit domain discovery uses the network. |
-| `feedback` | One bounded message (32 to 1024 chars, optional `--kind` of `error`, `idea`, or `feedback` (default `feedback`), 10 sends per rolling hour in `~/.cumaru/feedback.log`) posted through `curl` with 5 s max; `CUMARU_FEEDBACK=off` disables, `CUMARU_FEEDBACK_URL` overrides the endpoint. See [feedback plan](../plans/feedback.md). |
+| `feedback` | One bounded message (32 to 1024 chars, optional `--kind` of `error`, `idea`, or `feedback` (default `feedback`), 60 s since the last attempt (a blocked attempt restarts the timer, `~/.cumaru/feedback.last`) and 10 per rolling hour (`~/.cumaru/feedback.log`)) posted through `curl` with 5 s max; `CUMARU_FEEDBACK=off` disables, `CUMARU_FEEDBACK_URL` overrides the endpoint. See [feedback plan](../plans/feedback.md). |
 
 The canonical native execution details live in this file. Capability
 specifications own each command's active contract and record its deltas from

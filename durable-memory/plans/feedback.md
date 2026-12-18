@@ -26,7 +26,7 @@ cumaru feedback [--kind <error|idea|feedback>] [--dry-run] <MESSAGE>
 | Concern | Client (`cumaru feedback`) | Server (function) |
 |---|---|---|
 | Size | `MESSAGE` 32..=1024 chars (trimmed minimum), `--kind` defaults to `feedback`, no control chars except newline and tab | body <= 8 KiB (`413`), schema check (`422`) |
-| Rate | 10 sends per rolling hour per machine, log in `~/.cumaru/feedback.log` | per-IP sliding window via `@upstash/ratelimit` (`429`) |
+| Rate | 60 s since the last attempt, a blocked attempt restarts it (`~/.cumaru/feedback.last`); 10 per rolling hour (`~/.cumaru/feedback.log`) | per-IP cooldown `SET feedback:cooldown:<ip> <now> EX 60 GET` (non-null means `429`, timer already restarted) plus 10 per hour via `@upstash/ratelimit` (`429`) |
 | Transport | `curl` POST, JSON on stdin, 3 s connect, 5 s total, no retry | accepts `202` only after the write |
 | Identity | random event `id`, CLI version, installed domain or `null` | dedupes on `id` with `SET NX` |
 | Opt-out | `CUMARU_FEEDBACK=off` prints `feedback disabled`, exit 0 | none |
@@ -56,16 +56,15 @@ keys live in the same database. The REST token stays server-side only.
 3. Done: universal `cumaru-feedback` skill, `/cumaru:feedback` launcher, and
    `cumaru-first` surface row in `__base`, mirrored by
    `scripts/sync-domain-kernel.sh --apply`.
-4. Next: server in `~/agentic-workspace/teemo/cumaru-feedback`: one Vercel
+4. Done: server in `~/agentic-workspace/teemo/cumaru-feedback`: one Vercel
    Function `POST /api/feedback`, `@upstash/redis` client, `@upstash/ratelimit`,
-   deployed at the CLI default URL.
-5. Next: a small triage script (list, read, delete) over the REST API.
+   deployed and smoke-tested at the CLI default URL.
+5. Done: a small triage script (list, read, delete) over the REST API.
 6. Next: absorb this plan into `specs/rust.md` and `specs/agent-adapters.md`
    once the endpoint is live.
 
 ## Open risks
 
-- The default URL is dead until step 4 ships; sends fail with exit `1`.
 - Message text may carry adopter code or paths; the skill forbids secrets and
   source excerpts, but the server cannot verify that.
 - The per-machine log is advisory; deleting it resets the client window, which

@@ -34,8 +34,14 @@ const MAX_SENDS: usize = 10;
 /// Rolling window length in seconds.
 const WINDOW_SECS: u64 = 3600;
 
+/// Minimum seconds between two sends from this machine.
+const MIN_INTERVAL_SECS: u64 = 60;
+
 /// Machine-local send log file name under `~/.cumaru/`.
 const LOG_FILE: &str = "feedback.log";
+
+/// Machine-local file holding the latest send or blocked attempt, which restarts the interval.
+const LAST_FILE: &str = "feedback.last";
 
 #[derive(Args)]
 pub struct FeedbackArgs {
@@ -105,7 +111,9 @@ pub fn run(args: FeedbackArgs) -> ExitCode {
     }
 
     let result = (|| {
-        let log = cache_root()?.join(LOG_FILE);
+        let root = cache_root()?;
+        let log = root.join(LOG_FILE);
+        let last = root.join(LAST_FILE);
         let now = now_secs();
         let recent = recent_sends(&log, now);
         if recent.len() >= MAX_SENDS {
@@ -113,11 +121,18 @@ pub fn run(args: FeedbackArgs) -> ExitCode {
                 "local rate limit reached ({MAX_SENDS} per hour); not sent"
             ));
         }
+        if too_soon(read_last(&last), now) {
+            write_last(&last, now)?;
+            return Err(format!(
+                "less than {MIN_INTERVAL_SECS} s since the last attempt; not sent, timer restarted at {MIN_INTERVAL_SECS} s"
+            ));
+        }
 
         let url = std::env::var("CUMARU_FEEDBACK_URL").unwrap_or_else(|_| DEFAULT_URL.into());
         send(&url, &body)?;
 
-        record(&log, &recent, now)
+        record(&log, &recent, now)?;
+        write_last(&last, now)
     })();
 
     match result {
@@ -191,6 +206,25 @@ fn recent_sends(log: &Path, now: u64) -> Vec<u64> {
         .filter_map(|line| line.trim().parse::<u64>().ok())
         .filter(|stamp| *stamp <= now && now - stamp < WINDOW_SECS)
         .collect()
+}
+
+/// Returns whether the latest attempt is inside the minimum interval; a future stamp counts as recent.
+fn too_soon(last: Option<u64>, now: u64) -> bool {
+    last.is_some_and(|stamp| now.saturating_sub(stamp) < MIN_INTERVAL_SECS)
+}
+
+/// Reads the latest attempt stamp; a missing or malformed file means no recent attempt.
+fn read_last(path: &Path) -> Option<u64> {
+    fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
+/// Stores this attempt as the start of the next minimum interval.
+fn write_last(path: &Path, now: u64) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+    }
+
+    fs::write(path, format!("{now}\n")).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 /// Rewrites the log with the pruned window plus this send.
@@ -289,6 +323,22 @@ mod tests {
         assert_eq!(first["id"].as_str().unwrap().len(), 32);
         assert!(second["domain"].is_null());
         assert_ne!(first["id"], second["id"]);
+    }
+
+    #[test]
+    fn interval_requires_sixty_seconds_since_last_attempt() {
+        assert!(!too_soon(None, 1000));
+        assert!(too_soon(Some(990), 1000));
+        assert!(!too_soon(Some(940), 1000));
+        assert!(too_soon(Some(1000), 1000));
+        assert!(too_soon(Some(2000), 1000));
+
+        let dir = std::env::temp_dir().join(format!("cumaru-feedback-last-{}", nonce()));
+        let path = dir.join(LAST_FILE);
+        assert_eq!(read_last(&path), None);
+        write_last(&path, 1234).unwrap();
+        assert_eq!(read_last(&path), Some(1234));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

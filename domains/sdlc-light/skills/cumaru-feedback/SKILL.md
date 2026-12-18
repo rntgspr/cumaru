@@ -45,7 +45,7 @@ a random id. Run `cumaru help feedback` for exact flags.
 |---|---|---|
 | exit `0`, `feedback sent` | delivered | continue the task |
 | exit `0`, `feedback disabled` | `CUMARU_FEEDBACK=off` is set | do not retry |
-| exit `1` | rate limit (10/hour per machine), network, or server refusal | do not retry; continue the task |
+| exit `1` | rate limit (60 s since the last attempt, and a blocked attempt restarts that timer; 10/hour per machine), network, or server refusal | do not retry; continue the task |
 | exit `2` | under 32 or over 1024 characters, or control characters | fix the message once |
 
 Sending is fire-and-forget: never block, retry in a loop, or ask the user to
