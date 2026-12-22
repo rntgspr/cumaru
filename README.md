@@ -133,7 +133,8 @@ cumaru update skills codex --with git --apply         # add an opt-in after adop
 
 Install creates `.cumaru/` and the selected agent artifacts. Run `cumaru doctor`
 to check the installation and `cumaru bootstrap` for the domain's post-install
-steps. An existing installation is refreshed with `cumaru update`, not reinstalled.
+steps. To refresh an existing installation, follow the
+[update workflow](docs/update.md#recommended-flow).
 
 ## Find relevant knowledge
 

@@ -125,8 +125,8 @@ adapter:
 - `skills <agent>` replaces and prunes only Cumaru-owned `cumaru-*` skills.
 - `commands <agent>` applies to Generic (`none`) and OpenCode; Claude, Codex,
   and Kimi invoke skills directly and reject it.
-- `agent <agent>` refreshes skills, supported commands, instructions, and hooks,
-  preserving unrelated native entries.
+- `agent <agent>` refreshes instructions and hooks, preserving unrelated native
+  entries. Add `--skills` to include skills and supported commands.
 
 Add or refresh selected opt-ins without reinstalling the domain:
 
@@ -161,10 +161,19 @@ review; restore from Git history if needed.
 ## Recommended flow
 
 1. Run `cumaru version` and report the CLI and config identities separately.
-2. Run `cumaru update` and inspect the diff.
-3. Confirm `cumaru update --apply`.
-4. Optionally run `cumaru doctor`, then `cumaru tree <directory>` to navigate
+2. Preview content with `cumaru update`.
+3. Preview `cumaru update skills <agent>` and `cumaru update agent <agent>`
+   for each target adapter, even if the content preview shows zero changes.
+   The `cumaru-update` skill uses the current session's adapter by default.
+   You can name one or more adapters to target them explicitly.
+4. Review each preview and apply the commands with pending changes using
+   `--apply`. In a Git work tree, each mutation requires a clean committed
+   baseline.
+5. Optionally run `cumaru doctor`, then `cumaru tree <directory>` to navigate
    any affected directory.
+
+To refresh an older installed copy of the `cumaru-update` skill, run
+`cumaru update skills <agent> --apply` once from the project root.
 
 ## Exit codes
 

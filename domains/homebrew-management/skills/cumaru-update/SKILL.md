@@ -67,25 +67,33 @@ Adopter prose must live inside a tag body to survive update. Local-only entities
 1. Verify and report the CLI and adopter domain/config identities as described
    above. If `cumaru version` reports no adopter, stop project update; do not
    treat a CLI-only version report as installed domain/config metadata.
-2. Run `cumaru update` and review the replacement diff. Native source-consuming
-   commands resolve HEAD of `main` on every invocation and pin reads to that
-   commit, independently of binary release tags; there is no
-   `--from` or local snapshot source.
-3. Confirm the command's source/local config-version gate succeeds. If the
+2. Use only the adapter or adapters the user explicitly requests. With no
+   explicit targets, identify the current host from session context and use
+   its adapter: `codex`, `claude`, `kimi`, `opencode`, or `none` for Generic.
+   If the host is unclear, run the content preview and ask for the target
+   adapters before previewing skills and integration.
+3. Run `cumaru update` once from the adopter root. For each selected adapter,
+   run `cumaru update skills <agent>` and `cumaru update agent <agent>`.
+   Report content once and report skills and instructions/hooks separately for
+   each adapter. A zero-change content preview still requires both adapter
+   previews. Each command pins its
+   source reads to the HEAD of `main` resolved for that invocation,
+   independently of binary release tags.
+4. Confirm the source/local config-version gate succeeds. If the
    source config integer is higher, run `cumaru migrate` and execute its printed
    instructions under their own authorization and preservation boundaries.
-4. Check that every retained tag body still belongs to the project; obsolete tags remain visible at the file top for explicit review.
-5. Run `cumaru update --apply` after confirmation.
-6. Apply already runs doctor after mutation. Optionally run `cumaru doctor --quiet` for a visible post-commit report, then `cumaru tree --deep` when auditing navigation.
-7. For every adopter-owned Markdown file reported with a missing or invalid
+5. Check that every retained tag body still belongs to the project; obsolete tags remain visible at the file top for explicit review.
+6. After confirmation, apply the previews that reported changes using their
+   corresponding commands with `--apply`. In a Git work tree, check the
+   clean committed baseline before each mutation. If an earlier apply leaves
+   pending changes, report the remaining previews and resume after the
+   baseline is restored. Commit only on explicit request.
+7. Apply already runs doctor after mutation. Optionally run `cumaru doctor --quiet` for a visible post-commit report, then `cumaru tree --deep` when auditing navigation.
+8. For every adopter-owned Markdown file reported with a missing or invalid
    `summary:`, fill it before declaring the update complete. Use
    `cumaru-summarize` to curate summaries leaf-first; preserve valid summaries
    unless the user agrees they are stale. Change only `summary:` — never alter
    the adopter's body, frontmatter fields, tags, paths, or relations.
-8. Agent artifacts are stateless. Use `cumaru update agent <agent> --apply`
-   to materialize one complete instruction set. `--clear` is not a preview: it
-   removes one adapter immediately, or every adapter when no agent is given,
-   after the Git recovery check. Doctor reports only complete instruction sets.
 
 ## Targeted repairs
 

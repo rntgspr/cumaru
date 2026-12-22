@@ -111,6 +111,11 @@ installed domain from HEAD of main. The
 
 ### Preview
 
+The [update skill](../../domains/__base/skills/cumaru-update/SKILL.md#procedure)
+previews content once, then skills and agent integration for each explicitly
+requested adapter or for the current session's adapter by default. A zero-change
+content preview gives no status for the adapter surfaces.
+
 1. Content mode builds canonical Markdown with local tag bodies restored, or
    with the complete local body under `--skip-prose`, and prints each change
    with its current/expected pair. Skills, commands, and agent modes report
