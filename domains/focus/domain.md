@@ -173,9 +173,9 @@ Use `cumaru fs` for structural changes and `cumaru tag` for existing tag bodies.
 Framework-shipped conduct for *how* work is done — distinct from the pillars, which hold *what* the
 project is. Every modular file in `disciplines/` is loaded at context start; `applies-when:` controls
 when its rules apply, never whether its body is loaded. `disciplines/index.md` defines how
-`strictness:` controls required consideration. This domain is knowledge-oriented and installs only
-`cumaru-first`.
+`strictness:` controls required consideration.
 
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |

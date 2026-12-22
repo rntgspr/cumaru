@@ -19,6 +19,21 @@ has no intake entry, offer `cumaru-intake`, then resume after it exists. A
 changeset is ready for absorption only after its delta draft exists and it has
 landed in every environment in its promotion path.
 
+## Planning decisions
+
+Use the intake or brief, domain knowledge, and relevant project files to
+resolve facts before asking. Surface only open decisions that materially affect
+scope, acceptance, or task breakdown, including decisions that need explicit
+confirmation under the recipe.
+
+Ask up to three short questions per round. Ask only questions whose
+prerequisites are settled, keep numbering across rounds, and put the
+recommendation on the same line in plain text:
+`1. <Question?> [recommended] <Answer>`
+
+Wait for the answers before choosing the next round. Continue the recipe when
+its required decisions are settled. Skip the round when none remain.
+
 ## Layout (recap from schema)
 
 ```

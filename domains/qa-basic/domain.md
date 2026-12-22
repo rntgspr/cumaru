@@ -111,6 +111,7 @@ controls when its rules apply, never whether its body is loaded. `disciplines/in
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |
 | code-comments | code or related artifacts are written, edited, reviewed, refactored, or documented where comments may be affected | `disciplines/code-comments.md` |
 | dry | same knowledge / rule risks living in more than one place | `disciplines/dry.md` |
 | kiss | choosing how to implement, when a simpler option exists | `disciplines/kiss.md` |

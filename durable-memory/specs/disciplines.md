@@ -35,8 +35,9 @@ adapter instructions and SessionStart hook
    belong in skills/scripts instead.
 4. Universal disciplines are authored in `domains/__base/disciplines/` and
    mirrored byte-identically into every domain; domain-specific disciplines
-   remain outside the universal drift set. `cumaru-first` is the only
-   universal discipline. `code-comments` is domain-scoped: it ships only in
+   remain outside the universal drift set. The universal disciplines are
+   `cumaru-first` and [`introspect`](../../domains/__base/disciplines/introspect.md).
+   `code-comments` is domain-scoped: it ships only in
    the code-oriented domains `sdlc-full`, `sdlc-light`, `iac-basic`, and
    `qa-basic`, whose copies stay byte-identical (contract-tested against
    `sdlc-full`); `__base`, `design-as-code`, `focus`, and `vault-memory` do not
@@ -81,6 +82,12 @@ adapter instructions and SessionStart hook
     verification criteria. Temperature `0.1` is a request only when the harness
     exposes a supported control, never an inferred applied setting or a
     determinism guarantee; numerical hallucination rates must not be invented.
+12. The universal `introspect` discipline has strictness `9/10` and runs before closing a task or a
+    substantive addition in code or prose. The author reviews the result in
+    context for correctness, simpler viable approaches, and human readability,
+    then fixes concrete in-scope problems and reruns affected checks. The
+    [canonical discipline](../../domains/__base/disciplines/introspect.md)
+    governs the review across all domains, including SDLC Full and Light.
 
 ## Inputs and ownership
 

@@ -20,6 +20,21 @@ an existing plan, ask whether to add a task, write a Dev handoff, draft the
 delta, or prepare for absorption. Confirm every scope, task-breakdown, and handoff
 judgment before writing.
 
+## Planning decisions
+
+Use the intake or brief, domain knowledge, and relevant project files to
+resolve facts before asking. Surface only open decisions that materially affect
+scope, acceptance, or task breakdown, including decisions that need explicit
+confirmation under the recipe.
+
+Ask up to three short questions per round. Ask only questions whose
+prerequisites are settled, keep numbering across rounds, and put the
+recommendation on the same line in plain text:
+`1. <Question?> [recommended] <Answer>`
+
+Wait for the answers before choosing the next round. Continue the recipe when
+its required decisions are settled. Skip the round when none remain.
+
 ## Layout (recap from schema)
 
 ```

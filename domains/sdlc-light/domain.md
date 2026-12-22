@@ -90,6 +90,7 @@ never whether its body is loaded. `disciplines/index.md` defines how
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |
 | code-comments | code or related artifacts are written, edited, reviewed, refactored, or documented where comments may be affected | `disciplines/code-comments.md` |
 | engineering | performing software engineering work or reporting technical results | `disciplines/engineering.md` |
 | verification | about to claim work complete; before commit / PR / handoff | `disciplines/verification.md` |

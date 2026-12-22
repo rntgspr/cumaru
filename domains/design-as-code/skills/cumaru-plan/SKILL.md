@@ -14,6 +14,21 @@ Designer uses the handoff recipe only within a bounded dispatch; Reviewer
 returns findings under `roles/reviewer.md` without editing the plan.
 Load the active role's initial context. Invocation never silently switches roles.
 
+## Planning decisions
+
+Use the intake or brief, domain knowledge, and relevant project files to
+resolve facts before asking. Surface only open decisions that materially affect
+scope, acceptance, or task breakdown, including decisions that need explicit
+confirmation under the recipe.
+
+Ask up to three short questions per round. Ask only questions whose
+prerequisites are settled, keep numbering across rounds, and put the
+recommendation on the same line in plain text:
+`1. <Question?> [recommended] <Answer>`
+
+Wait for the answers before choosing the next round. Continue the recipe when
+its required decisions are settled. Skip the round when none remain.
+
 ## Create a plan
 
 1. For tracker-backed work, read `intake/<KEY>.md`. If absent or materially

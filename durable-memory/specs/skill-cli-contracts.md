@@ -36,6 +36,23 @@ skills own semantic workflows and do not imply additional command capabilities.
    can inspect legacy bodies with config-free tag listing or direct host reads;
    an old declaration does not bypass native schema validation.
 
+## Planning decisions and SDLC plan prose
+
+The SDLC Full, SDLC Light, IaC Basic, QA Basic, and Design as Code
+`cumaru-plan` recipes resolve facts from project context first. Remaining
+material decisions are asked in rounds of up to three short questions whose
+prerequisites are settled. Numbering continues across rounds, with the plain
+text `[recommended]` label and the recommendation on the same line as each
+question. Skip rounds when no decisions remain and honor the recipe's
+confirmation requirements.
+
+Both SDLC plan bodies share Plan / DAG, Out of scope, and Risks. SDLC Light
+keeps Overview and Acceptance Criteria in the plan for tracker-backed and
+maintenance work. SDLC Full keeps those sections in intake for tracker-backed
+work and in the plan for maintenance. See the
+[Light](../../domains/sdlc-light/skills/cumaru-plan/SKILL.md) and
+[Full](../../domains/sdlc-full/skills/cumaru-plan/SKILL.md) recipes.
+
 ## Review coverage
 
 The universal [cumaru-discipline recipe](../../domains/__base/skills/cumaru-discipline/SKILL.md)

@@ -94,4 +94,5 @@ how `strictness:` controls required consideration.
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |
 | package-change | a change edits `Formula/*.rb` or `Casks/*.rb` | `disciplines/package-change.md` |

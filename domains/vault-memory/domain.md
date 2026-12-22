@@ -131,6 +131,7 @@ when its rules apply, never whether its body is loaded. `disciplines/index.md` d
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |
 
 ## Domain Context
 

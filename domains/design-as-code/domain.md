@@ -118,6 +118,7 @@ never whether its body is loaded. `disciplines/index.md` defines how
 | Discipline | Applies when | File |
 |---|---|---|
 | cumaru-first | repository work can benefit from a relevant Cumaru surface | `disciplines/cumaru-first.md` |
+| introspect | closing a task or a substantive addition authored in code or prose | `disciplines/introspect.md` |
 | design-accessibility | creating or reviewing visual accessibility and interaction requirements | `disciplines/design-accessibility.md` |
 | design-review | reviewing a design or evaluating a proposed visual change | `disciplines/design-review.md` |
 | design-system-first | creating or changing design components, screens, or visual direction | `disciplines/design-system-first.md` |
