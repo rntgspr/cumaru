@@ -17,7 +17,8 @@ without embedding skill recipes or execution state in config.
 
 ```text
 .cumaru/config.yaml: workflows.<name>.steps.<step_id>
-/cumaru:flow <flow_name> [scope]
+/cumaru:flow <flow_name> [scope]  # Generic
+/cumaru/flow <flow_name> [scope]  # OpenCode
 domains/<domain>/skills/cumaru-flow/SKILL.md
 ```
 
@@ -30,9 +31,10 @@ domains/<domain>/skills/cumaru-flow/SKILL.md
    means the step is initially ready.
 3. The embedded schema rejects empty graphs, unknown properties, invalid
    names, and duplicate prerequisites. Doctor rejects missing dependencies,
-   self-dependencies, cycles, and skills absent from `.agents/skills` or
-   `.claude/skills` before execution. It does not prove same-domain membership
-   against a remote package; that boundary is recorded in
+   self-dependencies, cycles, and skills absent from all
+   [supported adapter skill directories](agent-adapters.md#adapter-matrix)
+   before execution. It does not prove same-domain membership against a remote
+   package; that boundary is recorded in
    [the native doctor contract](rust.md#native-doctor).
 4. When multiple unstarted steps are ready, choose the lexically first step
    identifier and recompute readiness after each successful step.

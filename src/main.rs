@@ -10,6 +10,7 @@ mod config_tree;
 mod distribution;
 mod markdown;
 mod models;
+mod opencode_config;
 mod paths;
 mod references;
 mod release;

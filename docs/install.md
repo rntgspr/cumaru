@@ -78,13 +78,14 @@ environment. Shipped domain texts, skills, and most diagnostics still say
    discipline index, and every installed discipline. Claude, Codex, and Kimi
    receive a fallback pointer to the disciplines in their managed block, since
    their bodies arrive through the session hook; Generic receives materialized
-   discipline bodies, and OpenCode receives its native instructions glob.
-   Existing files are merged, never overwritten.
+   discipline bodies. OpenCode V2 merges kernel, domain, and fallback
+   instructions into one [project config](agent-adapters.md#opencode-v2),
+   preserving adopter entries and JSONC comments.
 7. **Registers the hooks** — Claude and Codex in project JSON; Kimi as three
    `[[hooks]]` tables in user-level `$KIMI_CODE_HOME/config.toml` (default
    `~/.kimi-code/config.toml`): `SessionStart`, `UserPromptSubmit`, and a Bash
-   `PreToolUse` entry. See
-   [`agent-adapters.md`](agent-adapters.md#context-bootstrap).
+   `PreToolUse` entry. OpenCode V2 receives a project-local context plugin
+   for auto-discovery. See [`agent-adapters.md`](agent-adapters.md).
 8. **Installs command launchers** — Generic and OpenCode only, when absent.
    Claude, Codex, and Kimi invoke the skills directly.
 9. **Prints next steps** — points at `domain.md`, `config.yaml`, and
@@ -154,10 +155,11 @@ main HEAD before mutation.
 ## Available slash commands
 
 Generic (`none`) and OpenCode receive command launchers; Claude, Codex, and Kimi
-invoke the skills directly.
+invoke the skills directly. The lists below use Generic's `/cumaru:<name>`
+spelling. On OpenCode, use `/cumaru/<name>` instead.
 
 **Universal** (authored in `__base/commands/cumaru/`, mirrored verbatim into every domain):
-- `/cumaru:doctor`, `/cumaru:flow`, `/cumaru:update`, `/cumaru:refs`, `/cumaru:feedback`, `/cumaru:search`, `/cumaru:summarize`, `/cumaru:role <role>`, `/cumaru:discipline <name> <file>` — universal launchers with no domain-specific recipe content. In OpenCode, use `/cumaru/role <role>` and `/cumaru/discipline <name> <file>`.
+- `/cumaru:doctor`, `/cumaru:flow`, `/cumaru:update`, `/cumaru:refs`, `/cumaru:feedback`, `/cumaru:search`, `/cumaru:summarize`, `/cumaru:role <role>`, `/cumaru:discipline <name> <file>` — universal launchers with no domain-specific recipe content.
 
 Every command requires `skills/cumaru-<name>/SKILL.md`. Its body places
 `$ARGUMENTS` before the skill invocation and contains no workflow recipe;

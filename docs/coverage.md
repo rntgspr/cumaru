@@ -4,7 +4,7 @@ Report which repository source files are referenced by the durable
 specification pillar — and which are not. Read-only: builds the source list
 from `git ls-files`, reads `<!-- cumaru:reference -->` tables from spec files,
 and prints the diff. Closing the gaps is the `cumaru-refs` skill's job
-(the `/cumaru:refs` launcher on Generic and OpenCode).
+(`/cumaru:refs` in Generic, `/cumaru/refs` in OpenCode).
 
 ## The model
 
@@ -90,6 +90,6 @@ cumaru coverage --rows | awk -F'\t' '$1 == "stale"'
 
 ## Related
 
-- `cumaru-refs` skill (`/cumaru:refs` launcher on Generic and OpenCode) — the reconciliation recipe: adjudicate uncovered files, write rows via `cumaru tag set`, fix stale/invalid rows.
+- `cumaru-refs` skill — adjudicate uncovered files, write rows via `cumaru tag set`, and fix stale or invalid rows.
 - [`cumaru tag`](tag.md) — reads/writes the `reference` blocks (`cumaru tag <spec-file> get|set reference`).
 - [`cumaru doctor`](doctor.md) — check 7 validates every declared reference row's target with the same source-file rule.

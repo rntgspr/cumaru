@@ -9,7 +9,7 @@ Describe 'native installation and update regressions adapted from legacy adapter
     none .agents/AGENTS.md .agents/skills/cumaru-role/SKILL.md
     claude CLAUDE.md .claude/skills/cumaru-role/SKILL.md
     codex AGENTS.md .agents/skills/cumaru-role/SKILL.md
-    opencode opencode.json .agents/skills/cumaru-role/SKILL.md
+    opencode .opencode/opencode.json .opencode/skills/cumaru-role/SKILL.md
   End
   It 'materializes each stateless adapter and preserves unrelated files through uninstall'
     printf 'keep\n' > "$PROJECT/notes.txt"

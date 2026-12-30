@@ -127,18 +127,20 @@ adapter instructions and SessionStart hook
 1. Install or refresh static instructions in kernel, domain, discipline-index,
    then remaining-discipline order where the adapter controls file order.
 2. Claude and Codex static blocks import kernel and domain plus a discipline
-   fallback pointer; Generic receives materialized managed Markdown; OpenCode receives ordered native instruction entries.
+   fallback pointer; Generic receives materialized managed Markdown. OpenCode V2
+   uses static kernel, domain, and fallback entries plus a
+   [model-dispatch context plugin](agent-adapters.md#opencode-v2).
 3. Claude and Codex receive one merged SessionStart entry that emits the
    discipline index, all remaining bodies, and then runs `cumaru tree .`, plus
    one `UserPromptSubmit` entry running `cumaru hooks prompt`. Their
-   static block keeps only a fallback pointer instead of discipline bodies;
-   unsupported adapters rely on static delivery.
+   static block keeps only a fallback pointer instead of discipline bodies.
 4. The universal `cumaru-role` skill reloads kernel, domain, discipline index,
    remaining discipline bodies in C-locale path order, and root candidates
    before loading a requested role; it writes no active-role state.
 5. Doctor validates discipline strictness metadata and discovers at least one
-   complete current instruction set. Skills, commands, and hooks are outside
-   its instruction-health check.
+   complete current instruction set. For OpenCode V2 it checks the generated
+   fallback and plugin files, not runtime delivery. Skills and commands are
+   outside its instruction-health check.
 
 ## Failure contract
 
@@ -177,7 +179,7 @@ configuration remains intact.
 |---|---|
 | `markdown::validate_strictness` | Require the canonical integer `N/10` strictness range. |
 | `install::validate_disciplines` | Require the discipline index and reject invalid selected source discipline metadata before writes. |
-| `adapter::markdown`, `adapter::opencode` | Write canonical static discipline delivery while preserving project entries. |
+| `adapter::markdown`, `artifacts::plan_opencode` | Plan static adapter instructions while preserving adopter entries. |
 | `adapter::hooks` | Merge exactly one canonical entry per owned hook event into supported adapter JSON. |
 | `adapter::clear` | Remove only Cumaru-owned native entries. |
 | `hooks::session`, `hooks::prompt` | Emit the session payload and per-prompt digest from installed disciplines. |

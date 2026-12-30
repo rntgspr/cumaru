@@ -199,11 +199,8 @@ fn flatten(text: &str) -> String {
         .collect()
 }
 
-/// Reads every regular discipline Markdown file in C byte order, rejecting unsafe entries first.
-fn installed(cumaru: &Path) -> Result<Option<Vec<(String, String)>>, String> {
-    if fs::symlink_metadata(cumaru).is_err() {
-        return Ok(None);
-    }
+/// Inventories discipline Markdown paths in C byte order without opening their bodies.
+pub(crate) fn discipline_paths(cumaru: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let directory = cumaru.join("disciplines");
     if is_symlink(cumaru) || is_symlink(&directory) || !directory.is_dir() {
         return Err(".cumaru/disciplines must be a regular directory".into());
@@ -225,12 +222,25 @@ fn installed(cumaru: &Path) -> Result<Option<Vec<(String, String)>>, String> {
             return Err(format!(".cumaru/disciplines/{file} must be a regular file"));
         }
 
-        let text = fs::read_to_string(&path).map_err(|error| format!("{file}: {error}"))?;
-        files.push((file.to_string(), text));
+        files.push((file.to_string(), path));
     }
     files.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+    Ok(files)
+}
 
-    Ok(Some(files))
+/// Reads the validated discipline paths for session and digest payloads.
+fn installed(cumaru: &Path) -> Result<Option<Vec<(String, String)>>, String> {
+    if fs::symlink_metadata(cumaru).is_err() {
+        return Ok(None);
+    }
+    discipline_paths(cumaru)?
+        .into_iter()
+        .map(|(name, path)| {
+            let text = fs::read_to_string(path).map_err(|error| format!("{name}: {error}"))?;
+            Ok((name, text))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 /// Builds the session payload from `root`: index first, then every other body, within budget.

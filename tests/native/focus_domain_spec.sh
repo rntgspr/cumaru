@@ -51,7 +51,7 @@ Describe 'native focus sources skill per adapter'
     none .agents/skills .agents/commands
     claude .claude/skills ''
     codex .agents/skills ''
-    opencode .agents/skills .opencode/commands
+    opencode .opencode/skills .opencode/commands
   End
 
   # Installs focus for one adapter and checks the sources skill and launcher paths.

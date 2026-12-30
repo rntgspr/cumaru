@@ -5,16 +5,16 @@ artifacts are addressed explicitly by each update command.
 
 ## Artifact matrix
 
-| Adapter | Instructions | Skills | Commands | Session hook |
+| Adapter | Instructions | Skills | Commands | Hooks or plugin |
 |---|---|---|---|---|
 | `none` | `.agents/AGENTS.md` | `.agents/skills/cumaru-*` | `.agents/commands/cumaru/` | none |
 | `claude` | `CLAUDE.md` | `.claude/skills/cumaru-*` | Native skills; no project command directory | `.claude/settings.json` |
 | `codex` | `AGENTS.md` | `.agents/skills/cumaru-*` | Native skills; no project command directory | `.codex/hooks.json` |
 | `kimi` | `.kimi-code/AGENTS.md` | `.kimi-code/skills/cumaru-*` | Native skills (`/skill:cumaru-*`); no project command directory | `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`) |
-| `opencode` | `opencode.json.instructions` | `.agents/skills/cumaru-*` | `.opencode/commands/cumaru/` | none |
+| `opencode` (V2) | Project `opencode.json(c)` `instructions` | `.opencode/skills/cumaru-*` | `.opencode/commands/cumaru/` | `.opencode/plugins/cumaru-context/index.js` |
 
-Adapters may coexist. `doctor` only reports whether one complete instruction
-set exists; it does not validate skills, commands, or hooks.
+Adapters may coexist. `doctor` checks for at least one complete instruction
+set; it does not execute hooks or verify runtime delivery.
 
 Every shipped slash command is a thin launcher for a required namesake skill:
 `commands/cumaru/<name>.md` forwards `$ARGUMENTS` to
@@ -40,8 +40,9 @@ reload changes context only and never writes active-role state.
    load eagerly, with the discipline index before discipline bodies where the
    adapter exposes deterministic file order. Claude, Codex, and Kimi, which have hooks, keep only a
    fallback pointer to the disciplines in the managed `CUMARU-HOOK`; Generic
-   receives their bodies inside it; OpenCode uses its native instructions glob. `domain.md` must be
-   eager because it carries the pillars, roles, and the execution-discipline
+   receives their bodies inside it. [OpenCode V2](#opencode-v2) uses a context
+   plugin with static fallback instructions. `domain.md` must be eager because
+   it carries the pillars, roles, and the execution-discipline
    trigger table — a `depends-on` alone is a prunable signal, not a guarantee.
 2. **The SessionStart projection** emits the discipline index, every remaining
    discipline body, then `cumaru tree .` projects the root's current candidates and summaries. This
@@ -52,9 +53,10 @@ reload changes context only and never writes active-role state.
    `summary`, and path, so the rules stay in view as the conversation grows.
    It reads only local files, prints nothing outside an installation, and on
    invalid metadata or budget overflow prints a single diagnostic line.
-4. **The read redirect** runs `cumaru hooks pretool` before every shell tool
-   call. When a `cat`, `head`, `tail`, or non-in-place `sed` targets a
-   `.cumaru/` Markdown path, it denies the call with a reason that points to
+4. **The read redirect** uses `cumaru hooks pretool` on supported shell tool
+   calls. [OpenCode V2](#opencode-v2) runs it through a permission hook. When
+   a `cat`, `head`, `tail`, or non-in-place `sed` targets a `.cumaru/` Markdown
+   path, it denies the call with a reason that points to
    [`cumaru map`](map.md) and [`cumaru get`](get.md); every other command,
    malformed input, and non-shell tool passes silently. It always exits 0 and
    never waits more than two seconds for stdin, so a terminal or a pipe left
@@ -104,11 +106,8 @@ Re-applying is idempotent. `uninstall` removes only the `SessionStart`,
 preserves unrelated hooks, and deletes the file only when nothing else remains
 in it.
 
-The generic and OpenCode adapters have no session-start event to bind to, so
-they rely on the ordered instruction prose alone. OpenCode's plugin API exposes
-`session.created` and a shell helper, but its only documented context-injection
-point is `experimental.session.compacting`; a `session.start` hook is still an
-open upstream proposal. Those two adapters gain the hook when it lands.
+The generic adapter relies on ordered instruction prose. [OpenCode V2](#opencode-v2)
+uses model-dispatch context rather than the events above.
 
 ### Kimi Code CLI hooks (user-wide config, project-gated)
 
@@ -192,26 +191,60 @@ instruction entries. Without an agent it performs the same owned-artifact
 cleanup across every supported adapter. Adopter-owned files and adapter
 directories remain.
 
-## Why OpenCode needs an adapter
+## OpenCode V2
 
-The generic layout exposed skills to OpenCode because it officially discovers
-`.agents/skills/<name>/SKILL.md`. It did not expose Cumaru commands:
-OpenCode discovers project command files under `.opencode/commands/`, not
-`.agents/commands/`.
+Cumaru installs native skills in `.opencode/skills/` and command launchers in
+`.opencode/commands/cumaru/`. Use `/cumaru/<name>` (for example `/cumaru/doctor`),
+not the Generic `/cumaru:<name>` spelling.
 
-An `@.cumaru/index.md` line inside `.agents/AGENTS.md` was also not a portable
-file-import mechanism. The OpenCode adapter therefore merges
-`.cumaru/index.md`, `.cumaru/domain.md`, and `.cumaru/disciplines/*.md` into
-`opencode.json.instructions`.
+**Project config.** Cumaru checks `.opencode/opencode.jsonc`,
+`.opencode/opencode.json`, `opencode.jsonc`, and `opencode.json`, in that order.
+If exactly one already contains Cumaru instruction entries, Cumaru keeps using
+that file even if a higher-priority candidate exists. If more than one contains
+owned entries, install and refresh stop before writing and name the conflicting
+files. Otherwise Cumaru uses the first existing file or creates
+`.opencode/opencode.json` if none exists. This is Cumaru's edit order, not
+OpenCode's full config discovery order. Cumaru does not edit parent, global,
+or system config.
 
-`instructions` must be an array containing exactly one occurrence of those
-three entries in kernel → domain → disciplines relative order. Project-owned
-entries may appear anywhere and retain their relative order. Adapter refresh
-consolidates duplicate or reordered Cumaru entries into one canonical sequence;
-doctor warns for missing, duplicate, reordered, malformed, or non-array state.
+Cumaru maintains one ordered sequence in `instructions`: `.cumaru/index.md`,
+`.cumaru/domain.md`, and `.opencode/cumaru-context.md`. Refresh replaces the
+legacy `.cumaru/disciplines/*.md` entry and consolidates duplicate or reordered
+Cumaru entries. Unrelated settings, instruction entries, and JSONC comments
+are preserved without reformatting the whole file. Clear and uninstall strip
+exact Cumaru entries from all four project config paths and keep the config
+files, even if no other instructions remain.
 
-Nested command files remain nested. For example,
-`.opencode/commands/cumaru/doctor.md` is invoked as `/cumaru/doctor`.
+**Context.** The adapter installs `.opencode/plugins/cumaru-context/index.js`
+for OpenCode's native auto-discovery, without adding a `plugins` entry. When
+OpenCode loads the plugin, its V2 `context` hook runs `cumaru hooks session`
+and `cumaru hooks prompt` in parallel from the project root with its installed
+tree selected. It adds their nonempty output to system context in that order
+on each conversation request, including continuations after a tool call,
+without modifying stored messages. It does not run for auxiliary requests
+such as title generation. If either payload is absent,
+`.opencode/cumaru-context.md` tells the agent how to load the discipline bodies
+and root candidates or run the prompt digest itself. Doctor checks the
+installed config, fallback, and plugin files, not runtime delivery.
+
+**Read redirect.** The V2 [permission hook](https://opencode.ai/docs/build/plugins/server#permissions-1)
+passes shell command text exposed by OpenCode to `cumaru hooks pretool`. A
+matching read of Markdown in the selected tree is denied with the `cumaru map`
+and `cumaru get` guidance as the tool result; the conversation can continue.
+OpenCode keeps explicit denials from its config without calling the hook.
+Non-matches or hook failures leave the existing permission decision unchanged.
+The hook matches command text without resolving paths against the shell's
+working directory. It guides navigation and does not sandbox the filesystem.
+With a renamed tree, the native denial still says `.cumaru/`; run `cumaru map`
+and `cumaru get` with the project's `CUMARU_ROOT` set.
+
+**Shared skills.** OpenCode can also discover `.agents/skills/`, which Generic
+and Codex share. OpenCode skill or agent refresh warns about existing shared
+Cumaru skills and leaves them untouched. Before deleting shared copies, confirm
+that no other adapter needs them and obtain explicit user approval. Scoped
+`cumaru update agent opencode --clear` removes the native Cumaru plugin,
+fallback, skills, commands, and config entries, leaving `.agents/skills/`
+untouched. All-adapter clear and uninstall have a broader scope.
 
 ## Upstream contracts
 
@@ -219,7 +252,9 @@ Nested command files remain nested. For example,
 - [Codex repository skills](https://developers.openai.com/codex/skills)
 - [Claude Code skills and compatible commands](https://code.claude.com/docs/en/skills)
 - [Claude Code project configuration](https://code.claude.com/docs/en/claude-directory)
-- [OpenCode rules and custom instructions](https://opencode.ai/docs/rules/)
+- [OpenCode V2 configuration](https://opencode.ai/docs/config)
+- [OpenCode V2 instructions](https://opencode.ai/docs/instructions)
+- [OpenCode V2 plugins](https://opencode.ai/docs/build/plugins)
 - [OpenCode commands](https://opencode.ai/docs/commands/)
 - [OpenCode agent skills](https://opencode.ai/docs/skills/)
 - [Kimi Code CLI agent skills](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html)

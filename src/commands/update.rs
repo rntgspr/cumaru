@@ -442,6 +442,9 @@ fn artifact_plan(
     changes: &mut BTreeMap<String, Change>,
 ) -> Result<(), String> {
     if matches!(mode, Mode::Skills | Mode::Agent) {
+        if target == Adapter::Opencode {
+            warn_shared_opencode_skills(project);
+        }
         let skill_dir = target.skills();
         let mut expected = BTreeSet::new();
         if optins.is_empty() {
@@ -539,20 +542,24 @@ fn artifact_plan(
         }
     }
     if *mode == Mode::Agent {
-        let mut files = BTreeMap::new();
-        for host in inventory(root)?
-            .into_iter()
-            .filter(|path| path.starts_with("disciplines/") && path.ends_with(".md"))
-        {
-            files.insert(
-                host.clone(),
-                fs::read(root.join(host)).map_err(|e| e.to_string())?,
-            );
-        }
-        if !files.contains_key("disciplines/index.md") {
+        let disciplines = super::hooks::discipline_paths(root)?;
+        if !disciplines.iter().any(|(name, _)| name == "index.md") {
             return Err("missing installed discipline index".into());
         }
+        if disciplines.len() == 1 {
+            return Err("no installed disciplines".into());
+        }
         if let Some(path) = target.instructions() {
+            let mut files = BTreeMap::new();
+            if target == Adapter::None {
+                for host in inventory(root)?
+                    .into_iter()
+                    .filter(|path| path.starts_with("disciplines/") && path.ends_with(".md"))
+                {
+                    let bytes = fs::read(root.join(&host)).map_err(|e| e.to_string())?;
+                    files.insert(host, bytes);
+                }
+            }
             let before = read(project, path)?;
             let existing = before
                 .as_deref()
@@ -571,7 +578,7 @@ fn artifact_plan(
                 false,
             )?;
         } else {
-            merge_json(project, "opencode.json", "opencode", false, changes)?;
+            artifacts::plan_opencode(project, false, changes)?;
         }
         if let Some(path) = target.hooks() {
             merge_json(project, path, "hooks", false, changes)?;
@@ -588,6 +595,33 @@ fn artifact_plan(
         }
     }
     Ok(())
+}
+
+/// Reports shared Cumaru skills without treating them as OpenCode refresh targets.
+fn warn_shared_opencode_skills(project: &Path) {
+    let directory = Adapter::Codex.skills();
+    let Ok(path) = paths::project_destination(project, directory) else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(path) else {
+        return;
+    };
+    let names: BTreeSet<_> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.starts_with("cumaru-") && !crate::text::has_control(name))
+        .filter(|name| {
+            read(project, &format!("{directory}/{name}/SKILL.md")).is_ok_and(|file| file.is_some())
+        })
+        .collect();
+    if !names.is_empty() {
+        eprintln!(
+            "warning: shared Cumaru skills remain; delete only if no other adapter uses them:"
+        );
+        for name in names {
+            eprintln!("  {directory}/{name}/");
+        }
+    }
 }
 
 /// Requires a clean committed tracked Cumaru baseline inside Git, otherwise reports absent recovery.

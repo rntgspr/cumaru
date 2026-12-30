@@ -192,8 +192,6 @@ pub(crate) fn merge_json(
         .map_err(|e| e.to_string())?;
     let output = if clear {
         adapter::clear(existing.unwrap(), kind)
-    } else if kind == "opencode" {
-        adapter::opencode(existing)
     } else {
         adapter::hooks(existing, Some(path) == adapter::Adapter::Codex.hooks())
     }
@@ -205,6 +203,81 @@ pub(crate) fn merge_json(
         Some(output.into_bytes()),
         false,
     )
+}
+
+/// Plans OpenCode config and generated context changes without rewriting unrelated bytes.
+pub(crate) fn plan_opencode(
+    project: &Path,
+    clear: bool,
+    changes: &mut BTreeMap<String, Change>,
+) -> Result<(), String> {
+    use crate::opencode_config;
+
+    let candidates = opencode_config::collect(project)?;
+    if clear {
+        for candidate in candidates {
+            let text = std::str::from_utf8(&candidate.original).map_err(|e| e.to_string())?;
+            let output =
+                opencode_config::clear(text).map_err(|e| format!("{}: {e}", candidate.path))?;
+            if output != text {
+                changes.insert(
+                    candidate.path.into(),
+                    Change {
+                        path: candidate.path.into(),
+                        original: Some(candidate.original),
+                        content: Some(output.into_bytes()),
+                        executable: false,
+                        external: None,
+                    },
+                );
+            }
+        }
+    } else {
+        let (path, candidate) = opencode_config::select(&candidates)?;
+        let original = candidate.map(|file| file.original.clone());
+        let existing = original
+            .as_deref()
+            .map(std::str::from_utf8)
+            .transpose()
+            .map_err(|e| e.to_string())?;
+        let output = opencode_config::merge(existing, &adapter::opencode_instructions())
+            .map_err(|e| format!("{path}: {e}"))?;
+        changes.insert(
+            path.into(),
+            Change {
+                path: path.into(),
+                original,
+                content: Some(output.into_bytes()),
+                executable: false,
+                external: None,
+            },
+        );
+    }
+
+    for (path, content) in adapter::opencode_files() {
+        let original = read(project, path)?;
+        match &original {
+            Some(bytes) if !adapter::owned_opencode_file(bytes) => {
+                if clear {
+                    continue;
+                }
+                return Err(format!("{path}: refusing to replace an adopter-owned file"));
+            }
+            None if clear => continue,
+            _ => {}
+        }
+        changes.insert(
+            path.into(),
+            Change {
+                path: path.into(),
+                original,
+                content: (!clear).then(|| content.into_bytes()),
+                executable: false,
+                external: None,
+            },
+        );
+    }
+    Ok(())
 }
 
 /// Clears one adapter footprint or selected artifact surface without resolving a remote release.
@@ -251,7 +324,7 @@ pub(crate) fn clear_plan(
                 )?;
             }
         } else {
-            merge_json(project, "opencode.json", "opencode", true, changes)?;
+            plan_opencode(project, true, changes)?;
         }
         if let Some(path) = target.hooks() {
             merge_json(project, path, "hooks", true, changes)?;

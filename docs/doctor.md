@@ -62,7 +62,7 @@ checks, not individual defects.
 | 7 | **Retained file references** — only declared `files`, `touched`, and `reference` tags are path-resolved. `touched` accepts explicitly removed files; `reference` follows the [coverage](coverage.md) source-file rule. | warn |
 | 8 | **External tools** — `git` and `curl` on PATH, checked without running them. | warn |
 | 9 | **Context paths** — every `meta.context` entry (`framework`, `adopter`, and each `source` literal or glob prefix) that does not exist. `cumaru context` and `cumaru update` warming skip such paths silently; doctor is where they surface. | warn |
-| 10 | **Agent instructions** — at least one complete Generic, Claude, Codex, or OpenCode instruction set with the installed discipline bodies. Skills, commands, and hooks are outside this check. | warn |
+| 10 | **Agent instructions** — at least one complete supported adapter instruction set. For OpenCode V2, doctor checks the selected config, generated fallback, and plugin files; it does not verify runtime injection. Skills and commands are outside this check. | warn |
 | 10a | **Graph integrity / Graph review** — only when a frontmatter field declares `unique`, `inverse`, or `states` (for example vault-memory `memories`). A value of a `unique` field claimed by two nodes, or a `states` value whose `requires` field is empty, is an error (both paths named). A `states` value marked `warn`, or an `inverse` edge whose target node has no edge back, is a warning. Edge values resolve as node paths relative to the node, its parent directory, or `.cumaru/`, as a file, a `.md` file, or a directory `index.md`; unresolved values are ignored. Deterministic, never edits a node, never calls a model. | error / warn |
 | 11 | **Configuration drift** — missing domain defaults, by JSON Pointer, compared with the domain's `config.yaml` on GitHub main ([reference](#configuration-drift-reference)). Formatting, order, and additive local entries are ignored. Entries of the reference `meta.context.framework` / `meta.context.adopter` lists absent locally are named. | warn; error for a newer reference version |
 
@@ -144,5 +144,5 @@ cumaru doctor --quiet                        # hide pass lines; show warnings + 
 - [`cumaru tag`](tag.md) — inspect or repair semantic tag bodies (checks 1, 3, 4).
 - [`cumaru fs`](fs.md) — file ops to delete a stale `*.delete-me.md` (check 5) or fix a missing file reference (check 7).
 - [`cumaru update`](update.md) — install or clear explicit agent artifacts (check 9) and report config reconciliation (check 10).
-- `cumaru-doctor` skill — orchestrates diagnosis and remediation; Generic and
-  OpenCode also expose it through the `/cumaru:doctor` launcher.
+- `cumaru-doctor` skill — orchestrates diagnosis and remediation. Use
+  `/cumaru:doctor` in Generic or `/cumaru/doctor` in OpenCode.

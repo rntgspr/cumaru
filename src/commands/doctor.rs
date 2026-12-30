@@ -438,12 +438,18 @@ fn validate_workflows(project: &Path, config: &Yaml) -> Result<(), String> {
             let skill = value["skill"]
                 .as_str()
                 .ok_or("workflow skill must be a string")?;
-            let installed = [".agents/skills", ".claude/skills", ".kimi-code/skills"]
-                .iter()
-                .any(|directory| {
-                    paths::project_destination(project, &format!("{directory}/{skill}/SKILL.md"))
-                        .is_ok_and(|path| path.is_file())
-                });
+            let installed = [
+                Adapter::Codex,
+                Adapter::Claude,
+                Adapter::Kimi,
+                Adapter::Opencode,
+            ]
+            .into_iter()
+            .map(Adapter::skills)
+            .any(|directory| {
+                paths::project_destination(project, &format!("{directory}/{skill}/SKILL.md"))
+                    .is_ok_and(|path| path.is_file())
+            });
             if !installed {
                 return Err(format!(
                     "workflow '{name}', step '{label}': unavailable installed skill '{skill}'"
@@ -555,36 +561,57 @@ fn instruction_issues(project: &Path, files: &BTreeMap<String, String>) -> Vec<S
         .iter()
         .map(|(path, text)| (path.clone(), text.as_bytes().to_vec()))
         .collect();
+    let mut issues = Vec::new();
+    match opencode_instructions_current(project) {
+        Ok(true) => return issues,
+        Ok(false) => {}
+        Err(error) => issues.push(error),
+    }
     for adapter in [
         Adapter::None,
         Adapter::Claude,
         Adapter::Codex,
         Adapter::Kimi,
-        Adapter::Opencode,
     ] {
-        let rel = adapter.instructions().unwrap_or("opencode.json");
+        let Some(rel) = adapter.instructions() else {
+            continue;
+        };
         let text = paths::project_destination(project, rel)
             .ok()
             .and_then(|path| fs::read_to_string(path).ok());
         let Some(text) = text else {
             continue;
         };
-        let valid = if adapter == Adapter::Opencode {
-            adapter::opencode(Some(&text)).is_ok_and(|expected| {
-                serde_json::from_str::<serde_json::Value>(&expected).ok()
-                    == serde_json::from_str::<serde_json::Value>(&text).ok()
-            })
-        } else {
-            adapter::markdown(adapter, Some(&text), &files).is_ok_and(|expected| expected == text)
-        };
+        let valid =
+            adapter::markdown(adapter, Some(&text), &files).is_ok_and(|expected| expected == text);
         if valid {
-            return Vec::new();
+            return issues;
         }
     }
-    vec![
+    issues.push(
         "no complete current Cumaru agent instruction set; use cumaru update agent <agent> --apply"
             .into(),
-    ]
+    );
+    issues
+}
+
+/// Checks the selected project config and generated OpenCode context files.
+fn opencode_instructions_current(project: &Path) -> Result<bool, String> {
+    use crate::opencode_config;
+
+    let candidates = opencode_config::collect(project)?;
+    let (_, Some(candidate)) = opencode_config::select(&candidates)? else {
+        return Ok(false);
+    };
+    Ok(candidate
+        .instructions
+        .iter()
+        .filter(|entry| adapter::owned_instruction(entry))
+        .eq(adapter::opencode_instructions().iter())
+        && adapter::opencode_files().iter().all(|(path, expected)| {
+            crate::artifacts::read(project, path)
+                .is_ok_and(|content| content.as_deref() == Some(expected.as_bytes()))
+        }))
 }
 
 /// Highest configuration version this binary validates; a newer reference requires `cumaru upgrade`, then `cumaru migrate`.

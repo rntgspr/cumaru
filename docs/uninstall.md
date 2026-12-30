@@ -31,20 +31,23 @@ cumaru uninstall [-y|--yes]
    footprint it prints `Nothing to uninstall.` and succeeds.
 4. **Removes framework commands and skills** — files under `cumaru-*` skill
    directories (including hidden resources) and the `commands/cumaru/`
-   namespaces, in `.agents/` (Generic, Codex, OpenCode), `.claude/`,
-   `.kimi-code/`, and `.opencode/`, plus the Kimi project marker
-   `.kimi-code/cumaru-adapter`. Opt-ins and adopter skills or commands remain.
+   namespaces, in `.agents/` (Generic and Codex), `.claude/`, `.kimi-code/`,
+   and `.opencode/`, plus the Kimi project marker `.kimi-code/cumaru-adapter`.
+   Opt-ins and adopter skills or commands remain.
 5. **Strips durable instructions** — removes the marked block from the native
-   Markdown file, or Cumaru's exact entries from `opencode.json.instructions`.
-   A Markdown file is deleted only when install created it and nothing else
-   remains.
+   Markdown file, or Cumaru's exact entries from [OpenCode project configs](agent-adapters.md#opencode-v2).
+   OpenCode JSON and JSONC configs are kept, even when no other instructions
+   remain. Cleanup removes the generated `.opencode/cumaru-context.md` fallback.
+   Other Markdown instruction files are deleted only when install created them
+   and no adopter content remains.
 6. **Removes the hooks** — deletes only Cumaru's `SessionStart`,
    `UserPromptSubmit`, and `PreToolUse` entries from `.claude/settings.json` or
-   `.codex/hooks.json`. Unrelated hooks (for example a `Stop` entry), other
-   keys, and other entries are preserved; a changed JSON file is deleted only
-   when empty. The shared user-level Kimi `[[hooks]]` tables in
-   `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`) are
-   **retained** so other projects keep working; without a project's
+   `.codex/hooks.json`. Unrelated hooks and settings survive; a changed hooks
+   JSON file is deleted only when empty. Cleanup also removes the generated
+   `.opencode/plugins/cumaru-context/index.js`. The shared user-level Kimi
+   `[[hooks]]` tables in `$KIMI_CODE_HOME/config.toml` (default
+   `~/.kimi-code/config.toml`) are **retained** so other projects keep working;
+   without a project's
    `.kimi-code/cumaru-adapter` marker they are silent no-ops, and you can
    remove those three tables manually if you no longer use Kimi with Cumaru.
 7. **Removes the install tree** — rechecks the snapshot, then deletes the

@@ -133,7 +133,10 @@ fn plan(project: &Path) -> Result<Plan, String> {
         let (Some(original), Some(content)) = (&change.original, &change.content) else {
             continue;
         };
-        if content == original || change.external.is_some() {
+        if content == original
+            || change.external.is_some()
+            || crate::opencode_config::CONFIG_PATHS.contains(&change.path.as_str())
+        {
             continue;
         }
         let before = std::str::from_utf8(original).map_err(|error| error.to_string())?;
@@ -147,23 +150,10 @@ fn plan(project: &Path) -> Result<Plan, String> {
                 change.content = None;
             }
         } else {
-            let mut value: serde_json::Value =
+            let value: serde_json::Value =
                 serde_json::from_str(after).map_err(|error| error.to_string())?;
-            if change.path == "opencode.json"
-                && value["instructions"].as_array().is_some_and(Vec::is_empty)
-            {
-                value.as_object_mut().unwrap().remove("instructions");
-            }
             if value.as_object().is_some_and(|object| object.is_empty()) {
                 change.content = None;
-            } else if change.path == "opencode.json" {
-                change.content = Some(
-                    format!(
-                        "{}\n",
-                        serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?
-                    )
-                    .into_bytes(),
-                );
             }
         }
     }
@@ -297,7 +287,7 @@ mod tests {
         }
         fixture.write(
             "opencode.json",
-            &adapter::opencode(Some(r#"{"instructions":["mine.md"],"other":true}"#)).unwrap(),
+            r#"{"instructions":["mine.md",".cumaru/disciplines/*.md"],"other":true}"#,
         );
         for path in [
             ".agents/skills/cumaru-test/.resources/data",
@@ -391,13 +381,15 @@ mod tests {
         );
         fixture.write("CLAUDE.md", "# Project instructions\n");
         fixture.write(".codex/hooks.json", &adapter::hooks(None, true).unwrap());
-        fixture.write("opencode.json", &adapter::opencode(None).unwrap());
+        fixture.write(
+            "opencode.json",
+            r#"{"instructions":[".cumaru/disciplines/*.md"]}"#,
+        );
         fixture.write(".agents/skills/cumaru-leftover/SKILL.md", "owned");
         apply(&plan(&fixture.0).unwrap()).unwrap();
         for path in [
             "AGENTS.md",
             ".codex/hooks.json",
-            "opencode.json",
             ".agents/skills/cumaru-leftover/SKILL.md",
         ] {
             assert!(!fixture.0.join(path).exists(), "{path}");

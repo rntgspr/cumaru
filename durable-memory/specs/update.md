@@ -111,10 +111,9 @@ installed domain from HEAD of main. The
 
 ### Preview
 
-The [update skill](../../domains/__base/skills/cumaru-update/SKILL.md#procedure)
-previews content once, then skills and agent integration for each explicitly
-requested adapter or for the current session's adapter by default. A zero-change
-content preview gives no status for the adapter surfaces.
+A zero-change content preview gives no status for adapter artifacts. Preview
+`cumaru update agent <agent>` for each target adapter to check the full
+integration, or use `cumaru update skills <agent>` for a skills-only preview.
 
 1. Content mode builds canonical Markdown with local tag bodies restored, or
    with the complete local body under `--skip-prose`, and prints each change
@@ -132,8 +131,9 @@ content preview gives no status for the adapter surfaces.
    create no project-local lock, staging, backup, or recovery directory.
 2. Full update refreshes Markdown and creates missing required framework-owned
    files; scoped update changes only the named source path. Dedicated modes
-   change only their named surface. Agent mode merges the target adapter's
-   instructions and hooks; `--skills` adds the complete integration.
+   change only their named surface. With no selectors, agent mode refreshes
+   skills, supported commands, instructions, and hooks. With `--prose` or
+   `--skip-prose`, it refreshes only content unless `--skills` is supplied.
 3. Run the native doctor inspection in quiet mode after publication. Config
    mode has no live mutation.
 4. `--clear` immediately removes the requested skills, commands, or complete
@@ -158,8 +158,9 @@ content preview gives no status for the adapter surfaces.
 ## Transaction and recovery
 
 Managed paths are `.cumaru`, `.agents`, `.claude`, `.codex`, `.opencode`,
-`AGENTS.md`, `CLAUDE.md`, and `opencode.json`. Apply and clear write the
-requested managed surfaces directly after the Git recovery check. They are not
+`AGENTS.md`, `CLAUDE.md`, and [OpenCode project configs](agent-adapters.md#opencode-v2).
+Apply and clear write the requested managed surfaces directly after the Git
+recovery check. They are not
 filesystem-wide atomic operations, and Cumaru creates no project-local lock,
 staging, private backup, or recovery directory. Existing Git projects use their
 clean committed state as the recovery point; non-Git projects proceed with an

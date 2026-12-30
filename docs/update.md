@@ -39,16 +39,16 @@ If an absent scaffold contains a nested tag already present locally, planning
 fails for explicit reconciliation rather than duplicating or moving local data.
 Malformed tags or unclosed leading frontmatter fail before publication.
 
-`--skills` requires `agent <agent>` and selects the complete integration: domain
-skills, supported commands, instructions, and hooks. Combine it with `--prose`
-or `--skip-prose` to refresh Markdown and the integration in one plan. A prose
-selector alone in agent mode refreshes only Markdown. `--prose` and
+Without selectors, `agent <agent>` refreshes the complete integration: domain
+skills, supported commands, instructions, and hooks. A prose selector alone
+in agent mode refreshes only Markdown. Add `--skills` to `--prose` or
+`--skip-prose` to include the full integration in the same plan. `--prose` and
 `--skip-prose` conflict; selectors cannot combine with config/skills/commands
 modes, `--with`, or `--clear`. Preview remains the default.
 
 ```bash
 cumaru update --skip-prose
-cumaru update agent codex --skills
+cumaru update agent opencode
 cumaru update agent codex --skip-prose --skills --apply
 ```
 
@@ -125,8 +125,8 @@ adapter:
 - `skills <agent>` replaces and prunes only Cumaru-owned `cumaru-*` skills.
 - `commands <agent>` applies to Generic (`none`) and OpenCode; Claude, Codex,
   and Kimi invoke skills directly and reject it.
-- `agent <agent>` refreshes instructions and hooks, preserving unrelated native
-  entries. Add `--skills` to include skills and supported commands.
+- `agent <agent>` refreshes skills, supported commands, instructions, and hooks,
+  preserving unrelated native entries.
 
 Add or refresh selected opt-ins without reinstalling the domain:
 
@@ -140,7 +140,9 @@ top-level skill against the pinned source before mutation, and changes only
 those opt-in directories. `--clear` needs a valid local config but no network;
 it removes exact owned entries and leaves adopter skills and opt-ins in place.
 A hooks JSON file that the clear leaves as an empty object is deleted.
-See [`agent-adapters.md`](agent-adapters.md).
+[OpenCode V2](agent-adapters.md#opencode-v2) keeps its project configs and a
+scoped OpenCode clear leaves `.agents/skills/` intact. OpenCode refresh warns
+about shared Cumaru skills instead of removing them.
 
 ## Transaction
 
@@ -162,10 +164,9 @@ review; restore from Git history if needed.
 
 1. Run `cumaru version` and report the CLI and config identities separately.
 2. Preview content with `cumaru update`.
-3. Preview `cumaru update skills <agent>` and `cumaru update agent <agent>`
-   for each target adapter, even if the content preview shows zero changes.
-   The `cumaru-update` skill uses the current session's adapter by default.
-   You can name one or more adapters to target them explicitly.
+3. Preview `cumaru update agent <agent>` for each target adapter, even if
+   the content preview shows zero changes. This includes skills; use
+   `cumaru update skills <agent>` instead when only skills need refreshing.
 4. Review each preview and apply the commands with pending changes using
    `--apply`. In a Git work tree, each mutation requires a clean committed
    baseline.

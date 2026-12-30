@@ -158,21 +158,18 @@ pub fn run(args: InstallArgs) -> ExitCode {
                 executable: false,
             });
         } else {
-            let path = "opencode.json";
-            let original = existing(&project, path)?;
-            let text = original
-                .as_deref()
-                .map(std::str::from_utf8)
-                .transpose()
-                .map_err(|e| e.to_string())?;
-            writes.push(Write {
-                path: path.into(),
-                content: adapter::opencode(text)
-                    .map_err(|e| format!("{path}: {e}"))?
-                    .into_bytes(),
-                original,
-                executable: false,
-            });
+            let mut changes = BTreeMap::new();
+            artifacts::plan_opencode(&project, false, &mut changes)?;
+            writes.extend(changes.into_values().map(|change| {
+                Write {
+                    path: change.path,
+                    content: change
+                        .content
+                        .expect("OpenCode install always writes content"),
+                    original: change.original,
+                    executable: change.executable,
+                }
+            }));
         }
         if let Some(path) = adapter.hooks() {
             let original = existing(&project, path)?;

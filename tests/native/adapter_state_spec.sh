@@ -17,7 +17,7 @@ Describe 'native adapter state matrix'
     claude .claude/settings.json '{"hooks":{"SessionStart":[1]}}' 'SessionStart entries must be objects'
     codex AGENTS.md '<!-- END CUMARU-HOOK -->\n' 'unmatched Cumaru instruction closer'
     codex .codex/hooks.json '{bad' 'key must be a string'
-    opencode opencode.json '{"instructions":"x"}' 'OpenCode instructions must be an array'
+    opencode .opencode/opencode.json '{"instructions":"x"}' 'OpenCode instructions must be an array'
     none .agents/AGENTS.md '<!-- BEGIN CUMARU-HOOK -->\n<!-- BEGIN CUMARU-HOOK -->\n<!-- END CUMARU-HOOK -->\n' 'nested Cumaru instruction blocks'
   End
 

@@ -11,6 +11,13 @@ summary: Framework update workflow that replaces canonical files and rehydrates 
 Update framework-owned artifacts at the same config contract version. CLI
 distribution versions and domain/config contract versions are independent.
 
+## Shared skills after an OpenCode refresh
+
+If the CLI reports Cumaru skills still under `.agents/skills/`, list the exact
+paths and explain that Generic or Codex may still use them. Keep them unless
+the adopter confirms both that no other adapter needs them and that the
+listed copies may be deleted. Never delete or move them as part of refresh.
+
 ## Version checks
 
 Run `cumaru version` from the adopter root before planning an update and report

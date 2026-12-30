@@ -76,7 +76,8 @@ domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,foc
     `templates/source.md`, describing read-only access. Doctor requires each
     source leaf's `summary` and `status`; the `root` tag keeps adopter intake
     policy.
-11. `focus` ships `cumaru-sources` with a namesake `/cumaru:sources` command: it
+11. `focus` ships `cumaru-sources` with a namesake launcher (`/cumaru:sources`
+    in Generic, `/cumaru/sources` in OpenCode): it
     reads active sources strictly read-only, creates or updates threads through
     `cumaru-thread` under the active directives, and reports per source what
     was read, created, updated, unmatched, and unavailable.

@@ -19,7 +19,8 @@ deletes it; it is not a support channel and keeps no history.
 
 ```text
 cumaru feedback [--kind <error|idea|feedback>] [--dry-run] <MESSAGE>
-/cumaru:feedback <arguments>
+/cumaru:feedback <arguments>  # Generic
+/cumaru/feedback <arguments>  # OpenCode
 POST https://cumaru-feedback.vercel.app/api/feedback
 ```
 

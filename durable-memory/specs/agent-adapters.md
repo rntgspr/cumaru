@@ -71,7 +71,43 @@ cumaru hooks pretool
 | `claude` | `CLAUDE.md` | `.claude/skills/cumaru-*` | none | `.claude/settings.json` |
 | `codex` | `AGENTS.md` | `.agents/skills/cumaru-*` | none | `.codex/hooks.json` |
 | `kimi` | `.kimi-code/AGENTS.md` | `.kimi-code/skills/cumaru-*` | none | `$KIMI_CODE_HOME/config.toml` (`~/.kimi-code/config.toml`) |
-| `opencode` | `opencode.json.instructions` | `.agents/skills/cumaru-*` | `.opencode/commands/cumaru/` | none |
+| `opencode` (V2) | Project `opencode.json(c)` `instructions` | `.opencode/skills/cumaru-*` | `.opencode/commands/cumaru/` | `.opencode/plugins/cumaru-context/index.js` |
+
+## OpenCode V2
+
+1. Install and refresh inspect `.opencode/opencode.jsonc`, `.opencode/opencode.json`,
+   `opencode.jsonc`, and `opencode.json`, in that priority order. Reuse the sole
+   config with exact owned instructions if present; fail before writes and
+   name the conflicts if multiple files contain owned instructions. If none
+   owns them, use the first existing candidate or create `.opencode/opencode.json`.
+2. Merge kernel, domain, and `.opencode/cumaru-context.md` entries in that order,
+   replacing recognized legacy entries (including the discipline glob).
+   Preserve unrelated settings, entry order, comments, and JSONC outside the
+   localized edit. Clear and uninstall strip exact owned entries from every
+   project candidate, keeping the config files even when no instructions remain.
+3. Generate the fallback and plugin entrypoint for native auto-discovery,
+   without a `plugins` config entry. At V2 `context` model dispatch, run
+   `cumaru hooks session` and `cumaru hooks prompt` in parallel from the root
+   derived from the plugin entrypoint, using the installed `CUMARU_ROOT` value.
+   Append nonempty stdout to model system context in that order without
+   modifying stored messages. This runs on every conversation request,
+   including tool continuations, not auxiliary requests such as titles.
+   Each subprocess has a two-second timeout and a 65,536/32,768-byte output
+   budget respectively. If payloads are absent, the fallback describes how to
+   retrieve them. The V2 `permission.evaluate` hook passes `shell` tool
+   resources as command text to `cumaru hooks pretool` with the same project
+   and tree selector, a two-second timeout, and an 8,192-byte output budget.
+   Only a valid native denial with a reason changes the permission decision.
+   An existing denial is preserved. The reason is returned as a tool error,
+   not appended to system context. This recognizes shell read patterns; it
+   does not enforce general filesystem access.
+4. Refresh warns about shared Cumaru skills in `.agents/skills/` and leaves
+   them intact. Removing them requires confirming that no other adapter needs
+   them and explicit user approval. Explicit OpenCode clear never removes those
+   copies; all-adapter clear and uninstall can remove them as Generic/Codex
+   artifacts. Cleanup removes only marked generated context files.
+5. OpenCode launchers use `/cumaru/<name>`. Doctor checks exact ordered owned
+   entries and generated file contents; it does not run the plugin.
 
 ## Inputs and ownership
 
@@ -122,8 +158,8 @@ cumaru hooks pretool
    `cumaru hooks prompt` before every prompt: the kernel `summary:` line, then
    the discipline digest. Their static instruction
    block imports kernel and domain only and keeps a fallback pointer to read
-   every discipline when hook context is missing; generic and OpenCode have no
-   supported hook injection and rely on ordered static instructions.
+   every discipline when hook context is missing. Generic uses static
+   instructions; [OpenCode V2](#opencode-v2) injects both payloads at model dispatch.
 
 The universal `cumaru-role` skill repeats kernel, domain, discipline-index,
 remaining-discipline, and root-candidate order before loading the requested
@@ -174,6 +210,8 @@ not one filesystem-wide atomic operation.
 |---|---|
 | [`../../src/adapter.rs`](../../src/adapter.rs) | Adapter paths, ordered instruction blocks, OpenCode entries, and owned hook merge/cleanup. |
 | [`../../src/artifacts.rs`](../../src/artifacts.rs) | Owned skill/command namespaces, clear planning, exact JSON merges, and direct publication. |
+| [`../../src/opencode_config.rs`](../../src/opencode_config.rs) | Project config selection and localized JSON/JSONC edits. |
+| [`../../src/opencode-plugin.js`](../../src/opencode-plugin.js) | OpenCode V2 model-dispatch context and shell read redirect. |
 | [`../../src/commands/install.rs`](../../src/commands/install.rs) | Project install and initial adapter materialization. |
 | [`../../src/commands/update.rs`](../../src/commands/update.rs) | Preview, conditional Git recovery check, direct adapter mutation, clear, and postcheck. |
 | [`../../src/commands/uninstall.rs`](../../src/commands/uninstall.rs) | Removal of every Cumaru-owned adapter artifact. |
@@ -185,7 +223,7 @@ not one filesystem-wide atomic operation.
 | Method | Contract |
 |---|---|
 | `adapter::markdown` | Merge canonical eager bootstrap content into a Markdown instruction file without replacing adopter content. |
-| `adapter::opencode` | Merge exact kernel, domain, and discipline entries into `opencode.json` instructions. |
+| `artifacts::plan_opencode` | Plan lossless config selection and edits plus generated context files, or strip exact owned entries and files during cleanup. |
 | `adapter::hooks` | Merge the canonical SessionStart, UserPromptSubmit, and PreToolUse entries, replacing recognized retired commands. |
 | `adapter::clear` | Remove only exact Cumaru-owned instruction and hook entries. |
 | `artifacts::clear_plan` | Plan removal of one owned surface for one adapter. |
@@ -198,6 +236,8 @@ not one filesystem-wide atomic operation.
 | `src/adapter.rs` unit tests | Exact owned clear, adopter-surface preservation, session/prompt/pre-tool hook merges, and hook adapters skipping static bodies. |
 | [`../../tests/native/lifecycle_spec.sh`](../../tests/native/lifecycle_spec.sh) | Four stateless adapters through install/uninstall, offline clear, integration refresh, repeated refresh idempotence, and dirty-Git refusal. |
 | [`../../tests/native/kimi_adapter_spec.sh`](../../tests/native/kimi_adapter_spec.sh) | Kimi project surfaces, user-wide TOML merge/clear/uninstall preservation, preview and refresh idempotence, project marker gating, and PreToolUse denial. |
+| [`../../tests/native/opencode_adapter_spec.sh`](../../tests/native/opencode_adapter_spec.sh) | Native skills and plugin files, config conflicts, JSONC preservation, and shared-skill warning and retention. |
+| [`../../tests/opencode-plugin.test.mjs`](../../tests/opencode-plugin.test.mjs) | Stubbed runtime hooks: payload order, unchanged messages, pre-tool denial and passthrough, and missing or failed hook output. Does not test discovery in OpenCode. |
 | `src/commands/doctor.rs` unit tests | Instruction-set health diagnostics. |
 
 Remaining adapter matrices are tracked in the
@@ -205,9 +245,21 @@ Remaining adapter matrices are tracked in the
 
 ## Verification
 
+Isolated OpenCode 2.6.4 smokes used a loopback OpenAI-compatible mock.
+The context smoke observed all five blocks once and in order on six
+conversation requests, including tool continuations, with unchanged user
+messages and no blocks on three title requests. A second smoke installed the
+adapter with `CUMARU_ROOT=.knowledge`: a matching `cat` did not execute, the
+native denial reached the model as a tool error, and the session continued.
+Reading `README.md` and invoking `cumaru map` and `cumaru get` succeeded.
+All eight conversation requests in that smoke received the five blocks once
+and in order; neither title request received them. These smokes do not measure
+whether a model follows the injected guidance.
+
 ```bash
 cargo test --locked
 bash tests/run.sh
+node --test tests/opencode-plugin.test.mjs
 ```
 
 ## References
