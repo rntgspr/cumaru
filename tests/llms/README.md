@@ -27,6 +27,11 @@ Requirements: the local `cumaru` build in `PATH`, `jq`, `yq` (mikefarah v4),
 `git`, `timeout`, and an authenticated adapter CLI. These are bench-only
 dependencies; the Cumaru runtime still needs none of them.
 
+A scratch project and OpenCode's `--standalone` mode do not isolate filesystem
+access, global instructions, or skills. For an adopter-only baseline, run in
+an isolated environment with only the fixture and benchmark credentials
+available. Review raw transcripts before sharing them.
+
 Each run installs the local checkout into a fresh scratch Git project through
 `lib/curl-local.sh`, which serves the installer's GitHub reads from this working
 tree and refuses every other URL. Output goes to `results/<UTC stamp>/`
@@ -37,7 +42,7 @@ tree and refuses every other URL. Output goes to `results/<UTC stamp>/`
 | `summary.md` | Pass rate per scenario, control, and adapter, plus source revision. |
 | `results.jsonl` | One record per run with status, model, and failed checks. |
 | `<scenario>/<adapter>-<n>.raw.jsonl` | Raw adapter event stream (`.err` holds stderr). |
-| `<scenario>/<adapter>-<n>.json` | Normalized `{answer, model, commands, reads}`; native grep/glob tools appear in `commands` as `Grep <pattern> <path>`. |
+| `<scenario>/<adapter>-<n>.json` | Normalized `{answer, model, commands, reads}`; native grep/glob tools appear in `commands` as `<tool> <pattern> <path>`. |
 
 ## Scenario format
 
@@ -68,11 +73,21 @@ Each `fixture` entry has one key:
 `fixtures/knowledge/specs/` is a small `sdlc-light` spec tree with one unique
 fact per file (refund approvals, token rotation, push batching, and a runbook
 whose recovery objectives sit in one of twelve sections). The `search-*`
-scenarios use it to check that every search starts at a Cumaru surface, as
-`cumaru-search` requires: `context` for conceptual questions and exact terms,
-`tree` for structure, and `map` plus `get` for one section. A raw `rg`, `grep`,
-or native grep/glob call is the second option: it passes after a Cumaru
-surface and fails only when it comes first (`first_runs`).
+scenarios ask for evidence without naming Cumaru or giving the file path.
+They check the [search recipe](../../domains/__base/skills/cumaru-search/SKILL.md):
+`context` for concepts and exact terms, `tree` for structural summaries, `map`
+for section selectors, and `get` for file or section content. If `context`
+fails, use bounded `tree` discovery. If the CLI cannot retrieve the evidence,
+report the gap.
+
+Any agent-initiated direct read or raw search of the installed tree violates
+this rubric, even after a CLI call, even for a known path, and even if the
+adapter denies the attempt. Adapter-managed bootstrap and normal tools for
+paths outside the tree (such as `src/` and native skill directories) are not
+violations. Path-based checks flag common calls targeting the default fixture
+root `.cumaru/`; review the raw trace for broad searches that touch the tree,
+implicit paths, successful evidence retrieval, and call order. This bench
+measures agent choices, not [adapter enforcement](../../docs/agent-adapters.md#opencode-v2).
 
 ### Checks
 

@@ -30,8 +30,8 @@ deliberate, not bugs — work with them:
 
 1. **Ordinary tag audits/get/set require a supported, schema-valid config and
    a declared host/tag.** A declaration alone does not make an older or invalid
-   config readable. Use config-free `cumaru tag all --body` for inventory and
-   read the exact Markdown host directly when the ordinary command is blocked.
+   config readable. Use config-free `cumaru tag all --body` for inventory or
+   `cumaru get <path>` for the exact Markdown host.
    Preserve and adjudicate legacy bodies before changing declarations.
 2. **`cumaru tag set` replaces a body; it cannot delete a block.** Removing the
    `<!-- cumaru:NAME --> … <!-- /cumaru:NAME -->` markers themselves is a plain
@@ -40,18 +40,17 @@ deliberate, not bugs — work with them:
    directory names.** So `cumaru fs migrations remove` is **rejected** —
    `.cumaru/migrations/` is a direct child of the root. Use `rm -rf` for that one.
 
-Prefer `cumaru tree` over `find` and `cumaru tag` over hand-parsing markers: they
-enforce the contracts this migration is trying to reach. Fall back to plain shell
-only where a guardrail blocks you, as flagged above.
+For knowledge discovery and retrieval, use the CLI and report any evidence it
+cannot retrieve. The explicit legacy layout and syntax audits below are part of
+the migration procedure, not fallback searches for project knowledge.
 
 The native CLI does not require `yq`. Optional YAML-editing examples below
 require Mike Farah `yq` v4; if unavailable, use targeted editor changes instead.
 Do not install another tool or rewrite complete frontmatter merely to follow
 an example.
 
-**Prefer your own file-editing tools over shell one-liners.** You can read and edit
-files directly; a `sed` pipeline buys nothing and breaks in ways that are easy to
-miss. If you do shell out, three traps are live on a default macOS box — the
+**Prefer your own file-editing tools for mutations the CLI does not support.** A
+`sed` pipeline buys nothing and breaks in ways that are easy to miss. If you do shell out, three traps are live on a default macOS box — the
 platform this framework targets:
 
 - **You cannot assume which `grep` is on `PATH`.** A Homebrew box very often has
@@ -205,7 +204,7 @@ For each row:
    point — step 7 removes it) to find where the row *should* have landed.
 
 **Commands for this step.** Read the ledger with
-`cumaru tag all --body`, then read the exact host. Use ordinary `get`/`set`
+`cumaru tag all --body`, then use `cumaru get <path>` for the exact host. Use ordinary tag `get`/`set`
 only when the installed config passes native validation and declares the tag;
 otherwise make targeted host edits, preserving delimiters and every unreviewed
 row. This ledger audit is preservation work, not cleanup.

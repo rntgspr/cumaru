@@ -123,7 +123,7 @@ run_adapter() {
       (cd "$project" && timeout "$run_timeout" codex exec --json --sandbox read-only --skip-git-repo-check \
         ${model:+--model "$model"} "$prompt" < /dev/null > "$raw" 2> "$raw.err") ;;
     opencode)
-      (cd "$project" && timeout "$run_timeout" opencode run --format json \
+      (cd "$project" && timeout "$run_timeout" opencode --standalone run --archived --format json \
         ${model:+--model "$model"} "$prompt" < /dev/null > "$raw" 2> "$raw.err") ;;
   esac
 }

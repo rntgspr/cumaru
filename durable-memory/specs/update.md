@@ -1,6 +1,6 @@
 ---
 name: cumaru-update-specification
-description: "Steady-state v9 refresh across general, scoped, artifact, configuration, and agent modes"
+description: "Steady-state v9 content and managed adapter refresh, read-only config reconciliation, and offline clear"
 type: project
 status: implemented
 version: 9
@@ -19,30 +19,26 @@ from `domains/<installed-domain>/config.yaml` at the resolved HEAD of main, neve
 from a CLI tag. Only source/local config integers
 determine migration; CLI freshness and GitHub tags never stand in for config
 metadata. Global upgrade remains an explicitly requested separate operation.
-The skill restricts separate commands refresh to Generic/OpenCode. Its copies
-are universal mirrors.
+The skill's copies are universal mirrors.
 
 ## Purpose
 
 `cumaru update` refreshes an installed v9 project from its selected source
-domain without crossing an integer config-version boundary. It supports
-general and path-scoped content refresh, dedicated skills, commands, and
-configuration modes, plus adapter switching. Installation and refresh preview
-by default; `--clear` is an immediate mutating exception.
+domain without crossing an integer config-version boundary. Content and
+complete adapter refresh preview by default. Config reconciliation is read-only;
+clear is immediate and offline.
 
 ## Public surface
 
 ```text
 cumaru update [<path>] [--prose|--skip-prose] [--apply]
 cumaru update config
-cumaru update skills <agent> [--with <skill>...] [--apply|--clear]
-cumaru update commands <agent> [--apply|--clear]
-cumaru update agent <agent> [--prose|--skip-prose] [--skills] [--apply|--clear]
-cumaru update skills|commands|agent --clear
+cumaru update agent <agent> [--prose|--skip-prose] [--with <skill>]... [--apply]
+cumaru update agent [<agent>] --clear
 ```
 
-`<agent>` is `none`, `claude`, `codex`, or `opencode`. Every refresh reads the
-installed domain from HEAD of main. The
+`<agent>` is `none`, `claude`, `codex`, `kimi`, or `opencode`. Every refresh
+reads the installed domain from HEAD of main. The
 [public guide](../../docs/update.md#selectors) owns the selector examples.
 
 ## Invariants
@@ -72,9 +68,14 @@ installed domain from HEAD of main. The
    framework-owned file is created from source unless its effective local
    entry declares `optional: true`; an existing one is refreshed regardless
    of `optional`.
-8. `update skills <agent> --with <skill>` validates and installs only the
-   selected top-level opt-ins. It never reinstalls the domain or refreshes
-   unrelated framework/adopter skills.
+8. Only `update agent <agent>` refreshes adapter artifacts. It refreshes the
+   complete managed set: domain skills, supported command launchers,
+   instructions, and applicable hooks, plugin, and fallback. Repeatable
+   `--with <skill>` adds selected top-level opt-ins to that refresh, validating
+   all selections before writes and leaving unselected opt-ins untouched.
+9. `--prose` and `--skip-prose` are mutually exclusive. Without `agent`, refresh
+   is content-only. With `agent`, either selector adds Markdown and can combine
+   with `--with`.
 
 ## Inputs and ownership
 
@@ -91,10 +92,10 @@ installed domain from HEAD of main. The
 
 ### Preflight
 
-1. Clap and mode validation reject unknown adapters, refresh without an
-   explicit adapter, `--clear` outside artifact modes, `update config --apply`,
-   `--with` outside skills mode, invalid opt-in names, and misplaced selectors
-   before any source or filesystem access.
+1. Before I/O, argument validation rejects unknown adapters, agent refresh
+   without a named adapter, and `--with` outside a named agent refresh. Clear
+   is valid only in `agent` mode and rejects `--apply`, prose selectors, and
+   `--with`. Invalid opt-in names and config options are usage errors.
 2. Require regular `.cumaru/`, `.cumaru/config.yaml`, and `.cumaru/index.md`.
    Config mode parses exactly one YAML document without schema validation;
    every other mode requires the installed config to pass the embedded schema.
@@ -113,11 +114,11 @@ installed domain from HEAD of main. The
 
 A zero-change content preview gives no status for adapter artifacts. Preview
 `cumaru update agent <agent>` for each target adapter to check the full
-integration, or use `cumaru update skills <agent>` for a skills-only preview.
+integration. Either prose selector can include the content preview in that plan.
 
-1. Content mode builds canonical Markdown with local tag bodies restored, or
+1. Content refresh builds canonical Markdown with local tag bodies restored, or
    with the complete local body under `--skip-prose`, and prints each change
-   with its current/expected pair. Skills, commands, and agent modes report
+   with its current/expected pair. Agent refresh reports
    add/replace/remove classifications. Config mode prints removed JSON Pointers
    and the complete current/candidate documents.
 2. Preview creates no transaction artifacts or managed-path mutation. Clear
@@ -129,16 +130,16 @@ integration, or use `cumaru update skills <agent>` for a skills-only preview.
    the conditional Git recovery check, recheck the config and every planned
    original byte, then write only the requested managed surfaces directly;
    create no project-local lock, staging, backup, or recovery directory.
-2. Full update refreshes Markdown and creates missing required framework-owned
-   files; scoped update changes only the named source path. Dedicated modes
-   change only their named surface. With no selectors, agent mode refreshes
-   skills, supported commands, instructions, and hooks. With `--prose` or
-   `--skip-prose`, it refreshes only content unless `--skills` is supplied.
-3. Run the native doctor inspection in quiet mode after publication. Config
+2. Content refresh updates Markdown and creates missing required framework-owned
+   files; scoped content refresh changes only the named source path. Agent
+   refresh publishes the complete managed adapter plan plus any selected opt-ins
+   and any Markdown selected by a prose flag.
+3. Run the native doctor inspection in quiet mode after publication. Clear
+   skips configuration drift so even a cold cache needs no network. Config
    mode has no live mutation.
-4. `--clear` immediately removes the requested skills, commands, or complete
-   adapter footprint after preflight. An explicit agent scopes removal to that
-   adapter; an omitted agent clears the selected surface across all adapters.
+4. `agent [<agent>] --clear` immediately removes the managed adapter footprint
+   after preflight, without fetching source. Naming an adapter scopes removal to
+   that adapter; omitting it clears all adapters. Opt-ins remain in place.
 
 ## Failure contract
 
@@ -185,9 +186,9 @@ explicit warning and no framework-created recovery point.
 |---|---|
 | `update::arguments` | Classifies modes, adapters, selectors, and opt-ins before any I/O; failures exit 2. |
 | `update::execute` | Validates the installation and version gate, plans, previews, rechecks, publishes, and postchecks. |
-| `update::artifact_plan` | Plans skills, commands, opt-ins, and agent integration for one explicit adapter. |
+| `update::artifact_plan` | Plans the complete managed footprint and selected opt-ins for one explicit adapter. |
 | `update::recovery` | Enforces clean committed recovery inside Git; warns and succeeds outside Git. |
-| `update::clear_plan` | Maps an artifact mode to the shared owned-artifact cleanup planner. |
+| `artifacts::clear_plan` | Plans managed cleanup for one adapter; unscoped clear calls it for every adapter. |
 | `config_tree::update_pairs` | Selects explicitly framework-owned source/local host pairs. |
 | `tags::merge`, `tags::merge_keep_prose` | Rebuild Markdown while restoring adopter tag bodies or the complete local body. |
 | `config::reconcile` | Builds the read-only complete config candidate and removed-property list. |
@@ -207,8 +208,8 @@ Remaining legacy update scenarios and their disposition are tracked in the
 
 - There is no source selector, local checkout, or snapshot source; every
   refresh reads main HEAD pinned to one commit.
-- Refresh of skills, commands, and agent integration requires an explicit
-  adapter; Claude and Codex reject a separate commands refresh.
+- Adapter refresh targets one explicit adapter and refreshes its complete
+  managed set.
 - Only `.cumaru/archive/` is reported; leftover `cumaru-archive` skills and
   launchers are retired by the migration guidance (`domains/__base/migration.md`
   step 10), never by update or doctor.

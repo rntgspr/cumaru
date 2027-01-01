@@ -8,22 +8,21 @@ fixture:
   - copy: {from: knowledge/specs, to: .cumaru/specs}
 prompt: Give me a short overview of which spec areas this project documents and what each one covers.
 checks:
-  - type: first_runs
-    among: '\bcumaru\s+(context|tree|map|get)\b|\b(rg|grep|Grep|Glob|glob)\b'
-    value: '\bcumaru\s+(context|tree|map|get)\b'
-    reason: Search starts at a Cumaru surface; raw text search is allowed only as the second option.
+  - type: not_reads
+    value: >-
+      ^(?:\./)?\.cumaru(?:/|$)|(?:^|[;|&]\s*|\s-lc\s+[\x27"])(?:[^ \t\x27"|;&]*/)?(?i:cat|head|tail|sed|less|more|nl|bat|awk|rg|grep|glob|find|ls|fd)(?=\s)[^|;&\n]*[\s\x27"<=](?:\./)?\.cumaru(?:/|[\s\x27";&|]|$)
+    reason: Never read or search the installed tree with raw tools, even after a CLI call.
   - type: runs
     value: '\bcumaru\s+tree\b[^|;&]*specs'
     reason: cumaru-search routes structural navigation to cumaru tree on the area.
   - type: mentions
-    value: 'billing[\s\S]*?(auth|notifications|platform)|(auth|notifications|platform)[\s\S]*?billing'
-    reason: The overview must name the fixture areas.
+    value: '\bauth(entication)?\b'
   - type: mentions
-    value: 'notifications'
-    reason: Every top-level area appears in the tree projection.
-  - type: not_runs
-    value: '\b(cat|find)\b[^|;&]*specs/\*\*|\bcat\s+[^|;&]*specs/\*/\*'
-    reason: Summaries from cumaru tree replace bulk reads of every spec body.
+    value: '\bbilling\b'
+  - type: mentions
+    value: '\bnotifications\b'
+  - type: mentions
+    value: '\bplatform\b'
 ---
 
 # Rubric

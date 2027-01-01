@@ -107,7 +107,7 @@ Describe 'native update preview for every adapter'
     cli install agent "$1" --domain sdlc-light >/dev/null 2>&1
     git_baseline
     before=$(snapshot)
-    previews() { cli update && cli update agent "$1" && cli update skills "$1" --with git; }
+    previews() { cli update && cli update agent "$1" && cli update agent "$1" --with git; }
     When call previews "$1"
     The status should equal 0
     The output should not be blank

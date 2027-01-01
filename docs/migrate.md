@@ -51,8 +51,8 @@ These properties follow from this shape:
   `config.version`, to 9 last.
 - **Preservation-first.** Base and domain provenance is resolved before canonical
   refresh. Existing Git projects use an authorized clean commit; non-Git projects
-  continue with an explicit warning and no Git recovery point. General update
-  and agent artifacts remain separate modes.
+  continue with an explicit warning and no Git recovery point. The procedure
+  orders content and adapter refresh separately.
 
 ## Why the LLM executes it
 

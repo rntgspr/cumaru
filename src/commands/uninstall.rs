@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::Args;
 
 use crate::adapter::Adapter;
-use crate::artifacts::{self, Change, Surface, read_change};
+use crate::artifacts::{self, Change, read_change};
 use crate::{config, paths};
 
 #[derive(Args)]
@@ -127,7 +127,7 @@ fn plan(project: &Path) -> Result<Plan, String> {
         Adapter::Kimi,
         Adapter::Opencode,
     ] {
-        artifacts::clear_plan(&project, &Surface::Agent, adapter, &mut changes)?;
+        artifacts::clear_plan(&project, adapter, &mut changes)?;
     }
     for change in changes.values_mut() {
         let (Some(original), Some(content)) = (&change.original, &change.content) else {

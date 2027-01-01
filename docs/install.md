@@ -31,8 +31,9 @@ cumaru install [agent <none|claude|codex|kimi|opencode>] [--domain <name>]
 | `agent <name>` | `none` | Materialize one native agent integration without changing config.yaml. |
 | `--domain <name>` (or `--domain=<name>`) | `base` | Which domain to install from main HEAD. `base` aliases `__base`. List names with `cumaru help domains`. |
 
-There is no `--with` and no local or `--from` source. Opt-in skills are added
-after adoption with `cumaru update skills <agent> --with <skill> --apply`.
+Install has no `--with` and accepts no local or `--from` source. After
+adoption, `cumaru update agent <agent> --with <skill> --apply` adds the opt-in
+and refreshes the complete adapter.
 
 The install location is `.cumaru/` at the project root. Instructions,
 skills, and supported commands use the paths in
@@ -142,7 +143,7 @@ do not select it; its canonical trigger scenarios remain in the skill contract.
 - `focus` adds `cumaru-directives`, `cumaru-sources`, `cumaru-thread`, `cumaru-outcome`, `cumaru-zoom`.
 
 **Opt-in** (sourced from top-level `skills/`; added after adoption with
-`cumaru update skills <agent> --with <name> --apply`):
+`cumaru update agent <agent> --with <name> --apply`):
 - `git` — unlocks mutating git commands (`commit`, `push`, `reset`, ...) under the framework's skill-gated capability rule.
 - `terraform`, `pulumi` — IaC tool mechanics plus the iac-basic safety discipline (the plan/preview diff IS the blast radius; environments along the promotion path).
 - `pytest`, `vitest`, `cypress`, `playwright` — test-runner mechanics; companions to the qa-basic domain.
@@ -203,7 +204,7 @@ cumaru install --domain vault-memory             # memory vault domain
 cumaru install --domain focus                    # directive-driven threads and outcomes
 cumaru install --domain homebrew-management      # Homebrew tap formulae and casks
 cumaru install --domain ai-ccn                   # AI creator network profiles and posts
-cumaru update skills claude --with git --apply   # opt-in skill, after adoption
+cumaru update agent claude --with git --apply   # opt-in skill, after adoption
 ```
 
 ## Related

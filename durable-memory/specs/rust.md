@@ -32,11 +32,10 @@ cargo run --manifest-path Cargo.toml -- bootstrap
 cargo run --manifest-path Cargo.toml -- migrate
 cargo run --manifest-path Cargo.toml -- coverage [--refs|--gaps|--rows] [--strict]
 cargo run --manifest-path Cargo.toml -- doctor [--quiet]
-cargo run --manifest-path Cargo.toml -- update [<path>] [--apply]
+cargo run --manifest-path Cargo.toml -- update [<path>] [--prose|--skip-prose] [--apply]
 cargo run --manifest-path Cargo.toml -- update config
-cargo run --manifest-path Cargo.toml -- update skills <agent> [--with <skill>...] [--apply|--clear]
-cargo run --manifest-path Cargo.toml -- update commands <agent> [--apply|--clear]
-cargo run --manifest-path Cargo.toml -- update agent <agent> [--apply|--clear]
+cargo run --manifest-path Cargo.toml -- update agent <agent> [--prose|--skip-prose] [--with <skill>]... [--apply]
+cargo run --manifest-path Cargo.toml -- update agent [<agent>] --clear
 cargo run --manifest-path Cargo.toml -- tree [<directory-or-md>...]
     [--deep] [--rows|--markdown]
 cargo run --manifest-path Cargo.toml -- map [<directory-or-md>] [--rows|--markdown]
@@ -100,8 +99,8 @@ command guides under `docs/` describe the native contract.
 
 ## Invariants
 
-1. Navigation is read-only; the framework root is fixed at `.cumaru/` relative
-   to the current working directory, never redirected by environment variables.
+1. Navigation is read-only and uses `.cumaru/` relative to the project root,
+   or the validated [`CUMARU_ROOT` directory name](configuration.md#invariants).
 2. Shared path helpers belong to `paths.rs`; configuration constants, loading,
    and schema validation belong to `config.rs`.
 3. `config::load` requires a regular, non-symlink `config.yaml` containing
@@ -644,8 +643,9 @@ uses a release tag or CLI `behind` status as config-version evidence; only the
 validated source/local config integer gate routes to migration. Its native
 commands omit `--from`, and global binary upgrade remains separately authorized.
 
-Native update resolves HEAD of main on each invocation, pinned to one commit through
-the shared distribution module. It does not use a local snapshot or `--from`.
+Native refresh and config reports resolve HEAD of main once through the shared
+distribution module and pin source reads to that commit. Neither accepts a
+local snapshot or `--from`.
 Only installed v9 configurations and equal source/config versions are supported;
 other versions fail before writes and route to migration. Configuration and
 domain validation retain the native declarative-schema boundary.
@@ -667,14 +667,14 @@ domain validation retain the native declarative-schema boundary.
    Reconciliation prunes only unknown model properties, fills missing source
    defaults, retains scalar/array choices and refined glob selectors, and blocks
    permitted invalid values. `update config --apply` is a usage error.
-4. Skill/command/agent refresh requires an explicit adapter. Domain skills and
-   supported command namespaces replace/prune only owned files. Repeatable
-   `skills <agent> --with <name>` refreshes only selected top-level opt-ins from
-   the pinned repository inventory. Claude/Codex use skills directly and reject
-   separate commands refresh. Agent mode also merges instructions/hooks using
-   installed discipline bodies, preserving unrelated native entries.
-5. `--clear` immediately removes only the named owned surface; omitted adapter
-   means all adapters. It requires valid local config but no remote lookup.
+4. `agent <agent>` refreshes the complete managed adapter set: domain skills,
+   supported command launchers, instructions, and applicable hooks, plugin, and
+   fallback. It replaces or prunes only owned files and preserves unrelated
+   native entries. Repeatable `--with <name>` adds selected top-level opt-ins
+   from the pinned repository inventory; unselected opt-ins remain untouched.
+5. `agent [<agent>] --clear` immediately removes the managed footprint of the
+   named adapter, or all adapters when omitted. It requires valid local config
+   but no remote lookup.
    Cumaru skills include hidden resources; adopter skills/opt-ins remain.
    Legacy Claude namespaced commands can be cleared. Native merges remove exact
    managed instruction/hook entries; native files and empty directories remain
@@ -688,17 +688,18 @@ domain validation retain the native declarative-schema boundary.
    mutation. Detected concurrent edits block the affected write, without claiming
    race-free filesystem locking. Existing file permissions are preserved.
 7. Every changed apply/clear runs native doctor in quiet mode after publication.
-   Blocking checks return status 1 with already-published changes left for review
-   and recovery. Reference, instruction, and drift warnings remain nonblocking.
+   Apply reuses the fetched source config for the drift check; offline clear
+   runs local checks without comparing drift. Blocking checks return status 1
+   with already-published changes left for review and recovery.
 
 8. Explicit `--prose` selects the normal content merge. `--skip-prose` replaces
    leading frontmatter and appends absent source top-level tag scaffolds while
    retaining the complete local body. Missing scaffolds containing an already
    present local nested tag fail for explicit placement reconciliation. These
-   selectors conflict. `agent <name> --skills` selects the complete native
-   integration and combines with either content selector in one preview/apply
-   plan. Selectors reject config/skills/commands modes, clear, and opt-ins.
-   Without selectors, every existing mode retains its prior behavior. The
+   selectors conflict. Without `agent`, the command is content-only and defaults
+   to canonical prose. With `agent <agent>`, either selector adds Markdown to the
+   full adapter refresh and can combine with repeatable `--with`. Clear and
+   config mode reject prose selectors and opt-ins. The
    [public guide](../../docs/update.md#selectors) owns the selector examples.
 
 Selector verification on 2026-10-13: 83 native unit tests passed with one
@@ -846,8 +847,8 @@ when the root still has regular `index.md` and `config.yaml` markers.
    Snapshot every regular file, including hidden content, before confirmation.
    Absent `.cumaru/` still permits cleanup of a partial adapter footprint.
 2. Preflight every adapter merge and complete owned namespace before any write.
-   Generic/Codex/OpenCode share `.agents/skills`; Claude uses `.claude/skills`
-   and Kimi uses `.kimi-code/skills`.
+   Generic and Codex share `.agents/skills`; OpenCode uses `.opencode/skills`,
+   Claude uses `.claude/skills`, and Kimi uses `.kimi-code/skills`.
    Remove files under `cumaru-*` skills and supported `commands/cumaru` namespaces,
    including legacy Claude commands and hidden skill resources. Opt-ins and
    adopter skills/commands outside those namespaces remain intact.

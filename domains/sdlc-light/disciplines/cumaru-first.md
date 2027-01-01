@@ -3,10 +3,10 @@ human_revised: false
 name: cumaru-first
 applies-when: repository work needs any project knowledge base, including Cumaru knowledge navigation, relevance ranking, optional models, domain workflows, semantic tags, reference coverage, health checks, lifecycle close, install, update, migration, or guarded operations under .cumaru/
 strictness: 10/10
-summary: "Before repo work that needs project knowledge, enter through a relevant Cumaru surface: context ranks, tree lists, map outlines, doctor validates. Mutate only through the right command (fs, tag, update --apply) and never as a side effect of another request."
+summary: "Search and read the installed Cumaru tree only through the CLI, even for known paths: context or tree to discover, map to outline, get to read. Use normal tools outside the tree. Mutate only through the right command and never as a side effect."
 ---
 
-# Prefer Cumaru when relevant
+# Use the Cumaru CLI for installed knowledge
 
 **Gate:** before repository work that needs project knowledge, determine whether Cumaru is the relevant
 knowledge base or has a relevant surface. When it does, use that command, skill, role, or domain workflow
@@ -21,12 +21,16 @@ Cumaru mandatory for unrelated work, and loading it grants no new mutation autho
 After the eager bootstrap, when the task needs Cumaru knowledge and its owning file is unknown,
 load the installed `cumaru-search` skill (`cumaru-search/SKILL.md` in the agent's skill directory)
 and follow its discovery workflow. It owns search routing, candidate selection, and verification.
-Known files can be read directly. Resolve the skill through the native skill directory,
-not through `.cumaru/skills/`.
+Search and read the installed tree (`.cumaru/` by default, or `CUMARU_ROOT`)
+only through the Cumaru CLI, even when you know the path. Use `cumaru map`
+for sections and `cumaru get` for content. If the CLI cannot retrieve the
+needed material, report the gap without falling back to direct tools.
+Adapter-managed bootstrap and skills in the native skill directory are not
+agent reads of the tree.
 
 ## Surface map
 
-| Need | Prefer |
+| Need | Surface |
 |---|---|
 | Rank knowledge by query relevance or find an exact term | `cumaru context <query-or-term>` (read-only); the `cumaru-search` skill wraps it when the owning file is unknown. |
 | Browse a directory and its file summaries | `cumaru tree [<dir>] [--deep]` (read-only). |
@@ -54,8 +58,8 @@ download. Project update, model download, and global upgrade are independent ope
 
 ## Red flags
 
-- Inspecting or editing source code through Cumaru instead of normal source, search, edit, and test tools.
-- Searching `.cumaru/` with raw `rg`, `grep`, or `cat` before a Cumaru surface; it drops summaries and declared relations.
+- Treating source outside the installed tree as governed. Normal source tools remain available, even for files explicitly indexed through `meta.context.source`.
+- Using native reads, globs, grep, or shell readers and searches to inspect the installed tree.
 - Mutating `.cumaru/` structure by hand, or using `cumaru fs` to edit prose or tag bodies.
 - Running a Cumaru command only because it exists, without a relevant framework surface.
 - Bypassing dry-run, role boundaries, command guardrails, blockers, or required user confirmation.

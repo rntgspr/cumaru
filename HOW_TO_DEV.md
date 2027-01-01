@@ -98,9 +98,11 @@ For a quick development invocation:
 cargo run --manifest-path Cargo.toml -- help
 ```
 
-Source-consuming commands still read GitHub main, pinned per invocation; building
-a local binary does not make install/update read the local domain checkout.
-Runtime navigation and context querying use the current project's `.cumaru/`.
+Source-consuming commands still read GitHub main, pinned per invocation. A
+local build neither refreshes installed adapter files nor makes install/update
+read the local domain checkout. To test unpublished adapter and domain changes
+together, use the [disposable OpenCode runtime regression](durable-memory/specs/agent-adapters.md#verification).
+Runtime navigation uses the current project's `.cumaru/` or `CUMARU_ROOT`.
 
 ## Optional development PATH link
 

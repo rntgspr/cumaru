@@ -16,7 +16,7 @@ summary: Use this skill whenever the user wants to adopt the Cumaru framework in
 cumaru install --domain sdlc-light                         # this domain's workflow
 cumaru install --domain <name>                        # explicit domain from `cumaru help domains`
 cumaru install agent claude --domain <name>           # explicit adapter: none|claude|codex|opencode
-cumaru update skills claude --with git --apply        # opt-in skill, after adoption only
+cumaru update agent claude --with git --apply        # opt-in skill, after adoption only
 ```
 
 What the CLI does, in order:

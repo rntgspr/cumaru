@@ -68,7 +68,7 @@ checks, not individual defects.
 
 ### Configuration drift reference
 
-Check 10 compares against `domains/<domain>/config.yaml` on GitHub main, fetched
+Check 11 compares against `domains/<domain>/config.yaml` on GitHub main, fetched
 by the adopter's `domain` and cached as `.cumaru/.cache/config-<YYYY-MM-DD>.yaml`
 (UTC calendar day; the `.cumaru/.cache/` `.gitignore` entry is added if absent):
 
@@ -88,7 +88,8 @@ by the adopter's `domain` and cached as `.cumaru/.cache/config-<YYYY-MM-DD>.yaml
 
 As the `cumaru update --apply` postcheck, doctor compares against the main
 config that update itself just downloaded, so it makes no extra request. Update
-never reads this cache: its content always comes fresh from main.
+never reads this cache: its content always comes fresh from main. The offline
+`cumaru update agent --clear` postcheck skips configuration drift.
 
 A reference `version` newer than this binary supports makes the drift check an
 error: the rest of the report still prints, doctor exits `1`, and the message
@@ -143,6 +144,6 @@ cumaru doctor --quiet                        # hide pass lines; show warnings + 
 - [`cumaru tree`](tree.md) — inspect the affected directory (check 2).
 - [`cumaru tag`](tag.md) — inspect or repair semantic tag bodies (checks 1, 3, 4).
 - [`cumaru fs`](fs.md) — file ops to delete a stale `*.delete-me.md` (check 5) or fix a missing file reference (check 7).
-- [`cumaru update`](update.md) — install or clear explicit agent artifacts (check 9) and report config reconciliation (check 10).
+- [`cumaru update`](update.md) — refresh or clear managed adapter artifacts and report config reconciliation.
 - `cumaru-doctor` skill — orchestrates diagnosis and remediation. Use
   `/cumaru:doctor` in Generic or `/cumaru/doctor` in OpenCode.

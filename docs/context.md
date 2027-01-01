@@ -23,9 +23,9 @@ cumaru context "look for egg recipes" --cli   # humans only: show captured error
 > progress, backend notice, and the files `meta.context` leaves out on stderr.
 > Exit codes are the same in both modes.
 
-Output is headerless TSV: a [`cumaru get`](get.md) selector, then a score from
-`0.00` to `10.00` with exactly two decimal places, the same selector form that
-[`cumaru map`](map.md) prints:
+Output is headerless TSV: a path with a line range, then a score from `0.00`
+to `10.00` with exactly two decimal places. Installed-tree rows use the same
+[`cumaru get`](get.md) selector form that [`cumaru map`](map.md) prints:
 
 ```text
 disciplines/kiss.md:9,28	6.80
@@ -33,10 +33,18 @@ disciplines/kiss.md:9,28	6.80
 index.md:14,41	6.12
 ```
 
-`framework` and `adopter` rows are relative to `.cumaru/`; `source` rows start
-with `./` and are relative to the project root. `get` reads only `.cumaru/`
-Markdown, so read a source row's lines with normal tools (`sed -n 'START,ENDp' PATH`).
+`framework` and `adopter` rows are relative to the installed tree (`.cumaru/`
+by default). Pass these selectors to `cumaru get` unchanged. A `source` row
+starts with `./` and is relative to the project root; `get` does not accept
+it. Read external source lines with normal tools (`sed -n 'START,ENDp' PATH`).
 Every range is trimmed of blank edge lines, matching the `get` header.
+
+For the installed tree, use `context` or [`cumaru tree`](tree.md) to discover,
+`map` to outline a file, and `get` to read, even when the path is already
+known. If `context` fails or gives weak results, try bounded `tree` discovery.
+Report a gap if the CLI cannot retrieve the evidence; do not fall back to raw
+reads or searches in the tree. See the [adapter guide](agent-adapters.md#opencode-v2)
+for OpenCode's targeted guard.
 
 With the encoder, the range is the innermost `map` section containing the paragraph whose chunk scored best (the paragraph itself before any heading; for a non-Markdown source file, the raw best-chunk range); with the
 lightweight scorer it is the whole file (`path:1,N`), and an empty file prints
@@ -55,6 +63,12 @@ defaults: each `domains/<domain>/config.yaml`):
 | `framework` | `.cumaru/` | Visible `.md` files; framework-owned material such as `domain.md`, `disciplines`, `roles`, `templates`. |
 | `adopter` | `.cumaru/` | Visible `.md` files; pillars that grow with adopter content such as `specs`, `plans`. |
 | `source` | project root | Every visible UTF-8 text file up to 1 MiB; binary, non-UTF-8, and larger files are skipped silently. `.gitignore` is not honored. Entries may be globs (see below). |
+
+Source-code search with Cumaru is optional. Project files outside the installed
+knowledge tree are not indexed or cached by default. To include them, explicitly
+select project-relative paths or globs under `meta.context.source`. Opting in
+only changes `context` ranking and cache inputs; those files remain readable and
+searchable with normal tools and do not come under the adapter's read guard.
 
 A literal `source` directory is indexed recursively. A `source` entry may also
 be a gitignore-style glob to filter by name or extension: `*` and `?` stay

@@ -13,6 +13,7 @@ from 187.
 |---|---|---|
 | [142](issue_142.md) | medium | Verify Homebrew installation on every supported platform |
 | [186](issue_186.md) | medium | Add a Kimi Code CLI agent adapter |
+| [188](issue_188.md) | medium | Route installed OpenCode knowledge reads through the CLI |
 
 ## Notes
 

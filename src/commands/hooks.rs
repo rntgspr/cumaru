@@ -114,7 +114,7 @@ pub fn run(args: HooksArgs) -> ExitCode {
             kimi,
             label,
             &format!(
-                "cumaru hooks {label}: {}; no context emitted. Read {root}/disciplines/ manually.",
+                "cumaru hooks {label}: {}; no context emitted. Inspect {root}/disciplines/ with `cumaru tree disciplines` and `cumaru get <path>`.",
                 flatten(&error)
             ),
         ),
@@ -300,7 +300,7 @@ fn digest(cumaru: &Path, root: &str) -> Result<Option<String>, String> {
     });
 
     let mut output = String::from(
-        "Cumaru disciplines (active every turn): evaluate each applies-when by strictness and reread the full body before acting on a match.\n",
+        "Cumaru disciplines (active every turn): evaluate each applies-when by strictness and reread the full body with `cumaru get` before acting on a match.\n",
     );
     for discipline in &disciplines {
         output.push_str(&format!(
@@ -333,7 +333,7 @@ fn prompt(cumaru: &Path, root: &str) -> Result<Option<String>, String> {
     validate_summary(&yaml["summary"]).map_err(|error| format!("index.md: {error}"))?;
 
     let output = format!(
-        "Cumaru kernel (active every turn; reread {root}/index.md before acting on its topic): {}\n{disciplines}",
+        "Cumaru kernel (active every turn; reread with `cumaru get index.md` before acting on its topic): {}\n{disciplines}",
         yaml["summary"].as_str().unwrap_or_default()
     );
     if output.len() > DIGEST_BUDGET {
@@ -404,8 +404,13 @@ fn pretool(input: &str, root: &str) -> Option<String> {
     }
 
     targets.dedup();
+    let prefix = if root == ".cumaru" {
+        String::new()
+    } else {
+        format!("CUMARU_ROOT={root} ")
+    };
     let reason = format!(
-        "Cumaru blocks shell reads of .cumaru/ Markdown. Outline first with `cumaru map {}`, then read only the needed sections with `cumaru get <path:start,end>...`, copying selectors from the map rows (paths are relative to .cumaru/).",
+        "Cumaru blocks shell reads of {root}/ Markdown. Outline first with `{prefix}cumaru map {}`, then read only the needed sections with `{prefix}cumaru get <path:start,end>...`, copying selectors from the map rows (paths are relative to {root}/).",
         targets.join(" ")
     );
 

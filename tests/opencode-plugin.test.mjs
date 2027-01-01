@@ -10,7 +10,7 @@ const source = new URL("../src/opencode-plugin.js", import.meta.url)
 
 /** Instantiates the rendered plugin with a disposable project and CLI stub. */
 async function fixture(t, installed = true) {
-  const dir = await mkdtemp(join(tmpdir(), "cumaru-opencode-"))
+  const dir = await mkdtemp(join(await realpath(tmpdir()), "cumaru-opencode-"))
   t.after(() => rm(dir, { recursive: true, force: true }))
 
   const project = join(dir, "project with spaces")
@@ -129,12 +129,67 @@ printf '%s' '${decision}'
     `hooks pretool:.knowledge:${await realpath(project)}\n`)
 })
 
+test("denies explicitly targeted native reads and searches without a CLI subprocess", async (t) => {
+  const { hooks, project } = await fixture(t)
+  const evaluate = hooks.get("permission:evaluate")
+  const targeted = [
+    { action: "read", resources: ["src/main.rs", ".knowledge/specs/../index.md"] },
+    { action: "read", resources: [join(project, ".knowledge")] },
+    { action: "grep", resources: ["pattern"], metadata: { path: ".knowledge/specs/" } },
+    { action: "glob", resources: ["**/*.md"], metadata: { path: join(project, ".knowledge") } },
+  ]
+  for (const input of targeted) {
+    const event = { source: { type: "tool" }, effect: "ask", ...input }
+    await evaluate(event)
+    assert.equal(event.effect, "deny")
+    for (const command of ["context", "tree", "map", "get"]) {
+      assert.ok(event.message.includes(`CUMARU_ROOT=.knowledge cumaru ${command}`))
+    }
+    assert.ok(!event.message.includes("index.md"))
+  }
+
+  for (const input of [
+    { action: "read", resources: ["src/main.rs", ".knowledge-old/index.md", ".knowledge/../src/index.md"] },
+    { action: "grep", resources: [".knowledge/index.md"], metadata: { path: "src" } },
+    { action: "glob", resources: [".knowledge/**/*.md"] },
+    { action: "glob", resources: ["**/*.md"], metadata: { path: "." } },
+    { ...targeted[0], effect: "deny" },
+    { ...targeted[0], source: undefined },
+  ]) {
+    const original = { source: { type: "tool" }, effect: "ask", message: "Existing reason", ...input }
+    const event = { ...original }
+    await evaluate(event)
+    assert.deepEqual(event, original)
+  }
+})
+
+test("denies simple rg path operands but not source searches or pattern text", async (t) => {
+  const { hooks, project } = await fixture(t)
+  const evaluate = hooks.get("permission:evaluate")
+  for (const [command, effect] of [
+    ["rg needle .knowledge", "deny"],
+    ["rg -nF -- 'some needle' './.knowledge/specs/'", "deny"],
+    [`/opt/bin/rg needle "${project}/.knowledge/a.md"`, "deny"],
+    ["rg needle src/ .knowledge/specs", "deny"],
+    ["rg needle src/.knowledge/", "allow"],
+    ["rg needle .knowledge-other/", "allow"],
+    ["rg -F -- '.knowledge/index.md' src/", "allow"],
+    ["rg needle .", "allow"],
+    ["rg -g .knowledge/*.md needle src/", "allow"],
+    ["cumaru get specs/fixture.md", "allow"],
+  ]) {
+    const event = { action: "shell", source: { type: "tool" }, effect: "allow", resources: [command] }
+    await evaluate(event)
+    assert.equal(event.effect, effect, command)
+  }
+})
+
 test("retains the existing shell permission without a valid denial", async (t) => {
   const { hooks, binary } = await fixture(t)
   const evaluate = hooks.get("permission:evaluate")
   const original = {
     action: "shell", source: { type: "tool" }, effect: "ask", message: "Existing reason",
-    resources: ["rg pattern .knowledge/index.md"],
+    resources: ["cat .knowledge/index.md"],
   }
   const event = { ...original }
   await evaluate(event)

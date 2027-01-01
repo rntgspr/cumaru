@@ -16,13 +16,12 @@ The complete legacy-file disposition and outstanding port gaps are canonical in
 [the native inventory](../../tests/native/README.md); remaining ports are tracked
 by issues 181, 182, and 184.
 
-The supported native CLI is checked by cargo unit tests, formatting, and release
-build in its own Ubuntu 24.04 CI job, followed by a release-binary version and help
-smoke, followed by the selected process suite in default and randomized order.
-CI prepares SHA-256-verified ShellSpec 0.28.1. Release target validation remains
-separate. Unselected ShellSpec scenarios retain the deleted Bash CLI/source-module
-contract and cannot run unchanged. The canonical native unit scope remains in
-the [Rust specification](rust.md#regression-coverage).
+Main and pull-request CI run lint only. Before tagging, run the Rust and
+ShellSpec suites locally; the tag-triggered release workflow builds and smokes
+all target assets, then runs the selected process suite against the Linux
+x86_64 release binary in default and randomized order. Unselected ShellSpec
+scenarios retain the deleted Bash CLI contract and cannot run unchanged. The
+[Rust specification](rust.md#regression-coverage) records the native unit scope.
 
 ## Public surface
 
@@ -51,9 +50,10 @@ bash tests/run.sh --random
    no example may depend on state left by another.
 3. Fixtures under `tests/fixtures/` are framework-neutral and are not regenerated
    by test execution.
-4. Tests invoke no LLM or provider API; adapter names exercise local files only.
-   The opt-in LLM comprehension bench under `tests/llms/` is the only surface
-   that runs an agent, and `tests/run.sh` never selects it.
+4. `tests/run.sh` invokes no LLM, agent harness, or provider API. Outside that
+   suite, opt-in [OpenCode runtime tests](agent-adapters.md#verification) run
+   against a scripted loopback provider, not an LLM. The comprehension bench
+   under `tests/llms/` separately runs a real model.
 
 ## Inputs and ownership
 
@@ -119,9 +119,12 @@ documented in [`tests/llms/README.md`](../../tests/llms/README.md).
    costs provider tokens, and a model change invalidates earlier baselines.
 5. Negative controls (`control: negative`) remove required tree content and must
    reach 0%; a higher rate means the checks cannot detect a broken tree.
-6. Agents run with the maintainer's own adapter configuration: global instructions
-   and hooks also enter context. Codex project configuration (including its
-   hooks) stays untrusted, so Codex runs see only `AGENTS.md` and skills.
+6. Agents inherit the runner environment and can load global instructions,
+   hooks, and skills. OpenCode `--standalone` isolates the server, not the
+   filesystem or credentials. An adopter-only baseline requires a separate
+   environment exposing only the fixture and benchmark credentials. Codex
+   project configuration (including hooks) stays untrusted, so those runs see
+   only `AGENTS.md` and skills.
 7. `cumaru context` ranks with whatever encoder the maintainer selected and enabled
    globally (`~/.config/cumaru.json` and `~/.cumaru/`), or the lightweight backend; search scenarios therefore depend
    on that state, and a backend change invalidates earlier baselines.

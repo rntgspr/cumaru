@@ -16,7 +16,7 @@ summary: Install the minimal Cumaru base package and hand custom-domain setup to
 cumaru install                                        # default domain: base (minimal kernel)
 cumaru install --domain <name>                        # explicit domain from `cumaru help domains`
 cumaru install agent claude --domain <name>           # explicit adapter: none|claude|codex|opencode
-cumaru update skills claude --with git --apply        # opt-in skill, after adoption only
+cumaru update agent claude --with git --apply        # opt-in skill, after adoption only
 ```
 
 What the CLI does, in order:

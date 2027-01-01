@@ -107,7 +107,7 @@ Describe 'native preservation regressions adapted from legacy update transaction
     printf '\nLocally retained prose.\n' >> "$PROJECT/.cumaru/domain.md"
     printf '\nStale skill prose.\n' >> "$PROJECT/.agents/skills/cumaru-role/SKILL.md"
     domain_before=$(cat "$PROJECT/.cumaru/domain.md")
-    When call cli update agent codex --skills --apply
+    When call cli update agent codex --apply
     The status should be success
     The output should include 'updated:'
     The error should include 'without a Git recovery point'
@@ -118,7 +118,7 @@ Describe 'native preservation regressions adapted from legacy update transaction
   It 'combines canonical prose and complete integration in one apply'
     printf '\nLocally replaced prose.\n' >> "$PROJECT/.cumaru/domain.md"
     printf '\nStale skill prose.\n' >> "$PROJECT/.agents/skills/cumaru-role/SKILL.md"
-    When call cli update agent codex --prose --skills --apply
+    When call cli update agent codex --prose --apply
     The status should be success
     The output should include 'updated:'
     The error should include 'without a Git recovery point'
@@ -138,11 +138,54 @@ Describe 'native preservation regressions adapted from legacy update transaction
     The contents of file "$CUMARU_TEST_REQUESTS" should be blank
   End
 
-  It 'clears owned adapter artifacts offline while retaining adopter skills and instructions'
+  It 'combines repeated opt-ins with prose and a complete adapter refresh'
+    mkdir -p "$PROJECT/.agents/skills/vitest"
+    printf 'keep unselected\n' > "$PROJECT/.agents/skills/vitest/SKILL.md"
+    printf '\nLocal prose marker.\n' >> "$PROJECT/.cumaru/domain.md"
+    printf 'stale skill\n' > "$PROJECT/.agents/skills/cumaru-role/SKILL.md"
+    When call cli update agent codex --prose --with git --with pytest --apply
+    The status should be success
+    The output should include 'replace: .agents/skills/cumaru-role/SKILL.md'
+    The path "$PROJECT/.agents/skills/git/SKILL.md" should be file
+    The path "$PROJECT/.agents/skills/pytest/SKILL.md" should be file
+    The contents of file "$PROJECT/.agents/skills/vitest/SKILL.md" should equal 'keep unselected'
+    The contents of file "$PROJECT/.cumaru/domain.md" should not include 'Local prose marker.'
+    The error should include 'without a Git recovery point'
+  End
+
+  It 'rejects the entire apply when a later opt-in is unknown'
+    printf '\nLocal prose marker.\n' >> "$PROJECT/.cumaru/domain.md"
+    printf 'stale skill\n' > "$PROJECT/.agents/skills/cumaru-role/SKILL.md"
+    before=$(snapshot)
+    When call cli update agent codex --prose --with git --with missing-opt-in --apply
+    The status should equal 1
+    The error should include 'main has no opt-in skill: missing-opt-in'
+    The output should not include 'updated:'
+    The value "$(snapshot)" should equal "$before"
+  End
+
+  Describe 'retired update syntax'
+    Parameters
+      skills codex
+      commands opencode
+      agent codex --skills
+    End
+
+    It "rejects $* without fetching or writing"
+      before=$(snapshot)
+      : > "$CUMARU_TEST_REQUESTS"
+      When call cli update "$@"
+      The status should equal 2
+      The output should be blank
+      The error should not be blank
+      The contents of file "$CUMARU_TEST_REQUESTS" should be blank
+      The value "$(snapshot)" should equal "$before"
+    End
+  End
+
+  It 'clears owned adapter artifacts offline with no drift cache, retaining adopter files'
     mkdir -p "$PROJECT/.agents/skills/adopter"
     printf 'custom\n' > "$PROJECT/.agents/skills/adopter/SKILL.md"
-    mkdir -p "$PROJECT/.cumaru/.cache"
-    cp "$REPO_ROOT/domains/sdlc-light/config.yaml" "$PROJECT/.cumaru/.cache/config-$(date -u +%F).yaml"
     : > "$CUMARU_TEST_REQUESTS"
     When call cli update agent codex --clear
     The status should be success

@@ -26,7 +26,7 @@ opaque; typed `tag all --rows` is not supported.
 
 Install defaults to `base`, with an explicit stateless adapter target. Domain
 content is downloaded from HEAD of `main` and pinned to one commit per invocation.
-Optional skills belong to `update skills <agent> --with <name>`, not install.
+Optional skills belong to `update agent <agent> --with <name>`, not install.
 Source-consuming commands do not support `--from` or local snapshot sources.
 Doctor and bare invocation read main at most once per day for the drift
 reference ([doctor](doctor.md#configuration-drift-reference)); `help domains` uses cURL against main.
@@ -74,9 +74,9 @@ and cleanup so they can be replaced without duplicating Cumaru-owned entries.
 
 Follow [development verification](../HOW_TO_DEV.md#verify-changes).
 
-Routine CI runs on Ubuntu 24.04: native tests, formatting, release compilation,
-and a release-binary version/help smoke. It does not verify macOS runtime
-behavior or build Apple release assets. The Bash job was
-removed with its CLI entry point. The separate release matrix tests and builds
-all four installer targets. Retained ShellSpec scenarios do not establish
-native parity and require a deliberate port before reuse.
+Routine CI checks formatting, domain mirrors, and shell syntax. Run the Rust
+and ShellSpec suites locally before tagging. The separate release workflow
+builds and smokes five assets for four installer targets and reruns the
+selected ShellSpec suite against the Linux x86_64 asset. The
+[testing spec](../durable-memory/specs/testing.md) distinguishes selected native
+regressions from the retained Bash scenarios.

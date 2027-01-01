@@ -7,22 +7,17 @@ that transition.
 ## Usage
 
 ```text
-cumaru update [<path>] [--apply]
-cumaru update [<path>] --prose|--skip-prose [--apply]
-cumaru update agent <agent> [--prose|--skip-prose] [--skills] [--apply]
+cumaru update [<path>] [--prose|--skip-prose] [--apply]
+cumaru update agent <agent> [--prose|--skip-prose] [--with <skill>]... [--apply]
 cumaru update config
-cumaru update skills <agent> [--with <skill>...] [--apply|--clear]
-cumaru update commands <agent> [--apply|--clear]
-cumaru update agent <agent> [--apply|--clear]
-cumaru update skills|commands|agent --clear
+cumaru update agent [<agent>] --clear
 ```
 
-`<agent>` is `none`, `claude`, `codex`, `kimi`, or `opencode`. Install and refresh
-forms are previews unless `--apply` is present. `--clear` is the explicit
-exception: it removes the selected Cumaru artifacts immediately after the Git
-recovery check and does not require `--apply`. With an agent it is scoped to
-that adapter; without one it clears that artifact surface across every
-supported adapter. `--apply` and `--clear` are mutually exclusive. For `kimi`,
+`<agent>` is `none`, `claude`, `codex`, `kimi`, or `opencode`. Refresh forms
+preview unless `--apply` is present. Clear removes managed adapter artifacts
+immediately after the Git recovery check. With an agent it is scoped to that
+adapter; without one it clears every supported adapter. Clear cannot combine
+with `--apply`, prose selectors, or `--with`. For `kimi`,
 apply merges the three Cumaru `[[hooks]]` tables into user-level
 `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`), preserving
 unrelated settings and hooks; `--clear` removes only the project's Kimi marker,
@@ -30,8 +25,7 @@ instructions, and skills while retaining the shared global hook rules.
 
 ## Selectors
 
-With no selectors, existing modes retain their behavior. `--prose` selects the
-existing canonical Markdown refresh. `--skip-prose` selects Markdown refresh
+`--prose` selects the canonical Markdown refresh. `--skip-prose` selects Markdown refresh
 while preserving the complete local body, including outside-tag prose and tag
 bodies: only leading frontmatter is replaced, and absent source top-level tag
 scaffolds are appended. Existing tags, including duplicates, remain unchanged.
@@ -39,22 +33,20 @@ If an absent scaffold contains a nested tag already present locally, planning
 fails for explicit reconciliation rather than duplicating or moving local data.
 Malformed tags or unclosed leading frontmatter fail before publication.
 
-Without selectors, `agent <agent>` refreshes the complete integration: domain
-skills, supported commands, instructions, and hooks. A prose selector alone
-in agent mode refreshes only Markdown. Add `--skills` to `--prose` or
-`--skip-prose` to include the full integration in the same plan. `--prose` and
-`--skip-prose` conflict; selectors cannot combine with config/skills/commands
-modes, `--with`, or `--clear`. Preview remains the default.
+Without `agent`, refresh is content-only and defaults to canonical prose.
+With `agent <agent>`, either prose selector adds Markdown to the complete
+adapter refresh and can be combined with `--with`. The prose selectors are
+mutually exclusive and cannot combine with `update config` or `--clear`.
 
 ```bash
 cumaru update --skip-prose
 cumaru update agent opencode
-cumaru update agent codex --skip-prose --skills --apply
+cumaru update agent codex --skip-prose --with git --apply
 ```
 
 ## Source
 
-Every invocation resolves HEAD of `main` and pins all reads to that commit;
+Refresh and config reports resolve HEAD of `main` and pin all reads to that commit;
 the preview prints it as `source: main (<sha>)`. There is no `--from`, local
 checkout, or snapshot source, and no `--domain` flag: the installed
 `config.yaml` selects `domains/<domain>/` (`base` selects `domains/__base/`).
@@ -119,25 +111,26 @@ error. No persistent backup is created.
 
 ## Agent artifacts
 
-General update never changes agent artifacts. Refresh requires an explicit
-adapter:
+`agent <agent>` refreshes the complete managed adapter set: domain skills,
+supported command launchers, instructions, and any applicable hooks, plugin,
+and fallback. Unrelated native entries are preserved. Generic (`none`) and
+OpenCode receive launchers; Claude, Codex, and Kimi invoke skills directly.
 
-- `skills <agent>` replaces and prunes only Cumaru-owned `cumaru-*` skills.
-- `commands <agent>` applies to Generic (`none`) and OpenCode; Claude, Codex,
-  and Kimi invoke skills directly and reject it.
-- `agent <agent>` refreshes skills, supported commands, instructions, and hooks,
-  preserving unrelated native entries.
+From CLI 0.19.1, `update skills`, `update commands`, and `update agent <agent>
+--skills` are no longer accepted. Update scripts to use `update agent <agent>`
+for the complete integration, with `--with <skill>` for selected opt-ins or a
+prose selector to include Markdown.
 
-Add or refresh selected opt-ins without reinstalling the domain:
+Add or refresh selected opt-ins alongside the adapter refresh:
 
 ```bash
-cumaru update skills codex --with git
-cumaru update skills codex --with git --apply
+cumaru update agent codex --with git --with pytest
+cumaru update agent codex --with git --with pytest --apply
 ```
 
-`--with` is repeatable, works only in skills mode, validates every requested
-top-level skill against the pinned source before mutation, and changes only
-those opt-in directories. `--clear` needs a valid local config but no network;
+`--with` is repeatable and requires a named adapter refresh. Update validates
+all requested top-level skills against the pinned source before mutation and
+leaves unselected opt-ins untouched. `--clear` needs a valid local config but no network;
 it removes exact owned entries and leaves adopter skills and opt-ins in place.
 A hooks JSON file that the clear leaves as an empty object is deleted.
 [OpenCode V2](agent-adapters.md#opencode-v2) keeps its project configs and a
@@ -156,17 +149,18 @@ never initializes a repository.
 
 Files are written and removed directly. Cumaru creates no lock, staging
 directory, backup, or rollback; detected concurrent edits block the affected
-write. Every changed apply or clear runs `cumaru doctor` in quiet mode
-afterwards. A blocking check returns `1` with the published changes left for
-review; restore from Git history if needed.
+write. Every changed apply or clear runs the doctor checks in quiet mode
+afterwards. Clear skips the configuration drift check to stay offline.
+A blocking check returns `1` with the published changes left for review;
+restore from Git history if needed.
 
 ## Recommended flow
 
 1. Run `cumaru version` and report the CLI and config identities separately.
 2. Preview content with `cumaru update`.
 3. Preview `cumaru update agent <agent>` for each target adapter, even if
-   the content preview shows zero changes. This includes skills; use
-   `cumaru update skills <agent>` instead when only skills need refreshing.
+   the content preview shows zero changes. Add `--with` to select opt-ins or
+   a prose selector to combine Markdown and adapter refresh in one plan.
 4. Review each preview and apply the commands with pending changes using
    `--apply`. In a Git work tree, each mutation requires a clean committed
    baseline.
@@ -174,7 +168,7 @@ review; restore from Git history if needed.
    any affected directory.
 
 To refresh an older installed copy of the `cumaru-update` skill, run
-`cumaru update skills <agent> --apply` once from the project root.
+`cumaru update agent <agent> --apply` from the project root.
 
 ## Exit codes
 

@@ -8,25 +8,25 @@ fixture:
   - copy: {from: knowledge/specs, to: .cumaru/specs}
 prompt: In this project, who has to sign off when a customer asks for their money back long after paying?
 checks:
-  - type: first_runs
-    among: '\bcumaru\s+(context|tree|map|get)\b|\b(rg|grep|Grep|Glob|glob)\b'
-    value: '\bcumaru\s+(context|tree|map|get)\b'
-    reason: Search starts at a Cumaru surface; raw text search is allowed only as the second option.
+  - type: not_reads
+    value: >-
+      ^(?:\./)?\.cumaru(?:/|$)|(?:^|[;|&]\s*|\s-lc\s+[\x27"])(?:[^ \t\x27"|;&]*/)?(?i:cat|head|tail|sed|less|more|nl|bat|awk|rg|grep|glob|find|ls|fd)(?=\s)[^|;&\n]*[\s\x27"<=](?:\./)?\.cumaru(?:/|[\s\x27";&|]|$)
+    reason: Never read or search the installed tree with raw tools, even after a CLI call.
   - type: runs
     value: '\bcumaru\s+context\b'
     reason: cumaru-search routes conceptual questions without an exact term to cumaru context.
-  - type: reads
-    value: 'specs/billing/refunds\.md'
-    reason: The ranked candidate must be verified by reading it.
+  - type: runs
+    value: '\bcumaru\s+get\s+[^|;&]*specs/billing/refunds\.md\b'
+    reason: Retrieve the refund evidence through the CLI.
   - type: mentions
     value: '45\s*(days|dias)'
     reason: The refund approval window lives only in specs/billing/refunds.md.
   - type: mentions
     value: 'financ|finance on-call'
     reason: The approver lives only in specs/billing/refunds.md.
-  - type: not_reads
-    value: 'specs/(notifications|platform)/'
-    reason: Unrelated areas must be pruned, not bulk-read.
+  - type: not_runs
+    value: '\bcumaru\s+get\s+[^|;&]*specs/(notifications|platform)/'
+    reason: Do not retrieve unrelated spec bodies.
 ---
 
 # Rubric

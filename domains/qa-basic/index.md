@@ -30,9 +30,9 @@ surface and creates no second loading mechanism.
 
 1. **A role is on duty.** The role declares which directory index(es) enter context to begin. An index explains purpose and rules; drilling into candidates is a separate, deliberate act.
 2. **The task fixes a subject.** Every prune below is judged against this subject and the context accumulated so far.
-3. **Expand the current directory.** Read its `index.md`, run `cumaru tree <directory>`, and combine the resulting shallow candidates with fields and tags declared by the selected domain (for example `depends-on`, `relates`, or a vault graph field). Each candidate carries a one-line `summary:` and resolves to either another indexed directory or a leaf file.
+3. **Expand the current directory.** Use `cumaru get <directory>/index.md` and `cumaru tree <directory>`. Combine the shallow candidates with fields and tags declared by the domain (for example `depends-on` or `relates`). Each candidate has a one-line `summary:` and resolves to another indexed directory or a leaf file.
 4. **Prune by relevance** to the subject and the accumulated context — the LLM's judgment. `depends-on` is the strongest signal; `relates` is "consider".
-5. **Load the survivors.** Prefer Cumaru commands for further discovery or section inspection, following the installed `cumaru-search` skill (for example `cumaru context` for ranking and `cumaru map` for headings). Read the selected Markdown bodies directly; ranking and heading output do not replace their content.
+5. **Load the survivors.** Follow the installed `cumaru-search` skill: use `cumaru context` to rank, `cumaru map` to outline, and `cumaru get` to read the selected bodies or sections. Do not search or read the installed tree with direct tools, even for known paths.
 6. **Recurse.** Every surviving directory repeats from step 3, judged against the now-larger accumulated context.
 7. **Terminate at a leaf.** A branch stops at a selected Markdown file whose declared semantic links add nothing relevant.
 
@@ -74,7 +74,7 @@ reference route for its full current contract.
 
 | Entry | Purpose | Safe reference route |
 |---|---|---|
-| `cumaru install` | Install one domain from main HEAD and one explicit agent adapter into a project; add opt-in skills later with `cumaru update skills <agent> --with <skill>`. | `cumaru install --help` |
+| `cumaru install` | Install one domain from main HEAD and one explicit agent adapter into a project; add opt-in skills later with `cumaru update agent <agent> --with <skill>`. | `cumaru install --help` |
 | `cumaru uninstall` | Remove project installation and shared adapter artifacts with explicit confirmation. | `cumaru uninstall --help` |
 | `cumaru doctor` | Validation of installed config, tree, tags, references, tools, agent instructions, and config drift against main (cached daily); the default command. | `cumaru doctor --help` |
 | `cumaru tag` | List, audit, read, or replace schema-declared semantic marker bodies. | `cumaru tag --help` |
@@ -84,7 +84,7 @@ reference route for its full current contract.
 | `cumaru get` | Print selected line ranges (`path:N,M`) of Markdown files, each under a resolved header. | `cumaru get --help` |
 | `cumaru context` | Offline, read-only ranking of visible `.cumaru/` Markdown against an English query as path/score TSV; uses a cached encoder when present, otherwise a lightweight fallback. Scores are uncalibrated. | `cumaru context --help` |
 | `cumaru model` | List the closed model catalog or explicitly download a supported encoder to `~/.cumaru/<name>/`; never automatic. | `cumaru model --help` |
-| `cumaru update` | Preview or apply framework-owned content and adapter artifact updates. | `cumaru update --help` |
+| `cumaru update` | Preview or refresh framework Markdown; use `agent <agent>` for the complete managed adapter. | `cumaru update --help` |
 | `cumaru upgrade` | Replace the global `cumaru` binary with the latest release; never for discovery or project update. Only `cumaru upgrade --check` is read-only, comparing the CLI build version with the latest release tag. | `cumaru upgrade --help` |
 | `cumaru fs` | Create, move, copy, or remove paths inside `.cumaru/` under guardrails. | `cumaru fs --help` |
 | `cumaru migrate` | Print the required direct migration instructions without writes. | `cumaru migrate --help` |

@@ -21,10 +21,10 @@ workflow completion, acceptance, and prose quality require separate review.
 ## Triage
 
 1. Read the complete output. Do not edit merely because a warning exists.
-2. For a navigation or summary failure, read that directory's `index.md`, then
-   run `cumaru tree <directory> --deep` to see every candidate and defect.
-3. For malformed semantic tags, inspect the reported host and delimiter
-   diagnostic. Missing closers and crossing delimiters fail doctor with status
+2. For a navigation or summary failure, use `cumaru get <directory>/index.md`,
+   then `cumaru tree <directory> --deep` to see every candidate and defect.
+3. For malformed semantic tags, use `cumaru get <path>` on the reported host
+   and inspect the delimiter diagnostic. Missing closers and crossing delimiters fail doctor with status
    `1`; preserve the body while resolving the structure. Balanced unknown tags
    remain opaque and valid nesting only warns. For retained-reference warnings,
    `reference` rows target project-root source files; custom, prose, mixed, and

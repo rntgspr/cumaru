@@ -15,18 +15,20 @@ agent context only; it never persists role state or modifies `.cumaru/`.
 
 1. Require one plain role name. If it is absent, run `cumaru tree roles --rows`,
    list the available roles, and ask the user to choose. Never guess a default.
-2. Reload local bootstrap context in order:
-   - `.cumaru/index.md`
-   - `.cumaru/domain.md`
-   - `.cumaru/disciplines/index.md`
-   - every remaining regular `.cumaru/disciplines/*.md` file in C-locale path
-     order
+2. Reload local bootstrap context through the CLI in order (use the installed
+   `CUMARU_ROOT` when renamed):
+   - `cumaru get index.md` for `.cumaru/index.md`
+   - `cumaru get domain.md` for `.cumaru/domain.md`
+   - `cumaru get disciplines/index.md` for `.cumaru/disciplines/index.md`
+   - list the discipline candidates with `cumaru tree disciplines --rows`, then
+     use `cumaru get` on every remaining regular discipline Markdown file in
+     C-locale path order
    - `cumaru tree . --rows`
-3. Require a regular `.cumaru/roles/<role>.md` file. If it does not exist, list
-   `cumaru tree roles --rows` and ask again. Never derive a role from a path
-   outside `.cumaru/roles/`.
-4. Load exactly that role and apply its responsibilities, restrictions,
-   ownership boundaries, and `Initial load` rules for the rest of the session.
+3. Load exactly `roles/<role>.md` with `cumaru get`. If the CLI cannot load the
+   requested role, report the gap, list `cumaru tree roles --rows`, and ask
+   again. Never derive a role from a path outside `.cumaru/roles/`.
+4. Apply that role's responsibilities, restrictions, ownership boundaries,
+   and `Initial load` rules for the rest of the session.
 5. Report the active role and the root candidates from step 2. Do not preload
    role-optional pillars or task entities.
 

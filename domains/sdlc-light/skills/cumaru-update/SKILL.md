@@ -55,8 +55,8 @@ blocker, not permission to invent a version or declare migration necessary.
 ## Ownership
 
 Content update targets existing Markdown explicitly marked `framework: true`
-in both source and installed config; ownership never inherits. Separate artifact
-modes manage skills, supported commands, and instructions. Tag bodies are
+in both source and installed config; ownership never inherits. Only `agent`
+refreshes managed adapter artifacts. Tag bodies are
 adopter-owned; frontmatter and outside-tag prose are canonical only in files
 selected for framework replacement.
 
@@ -79,13 +79,12 @@ Adopter prose must live inside a tag body to survive update. Local-only entities
    its adapter: `codex`, `claude`, `kimi`, `opencode`, or `none` for Generic.
    If the host is unclear, run the content preview and ask for the target
    adapters before previewing skills and integration.
-3. Run `cumaru update` once from the adopter root. For each selected adapter,
-   run `cumaru update skills <agent>` and `cumaru update agent <agent>`.
-   Report content once and report skills and instructions/hooks separately for
-   each adapter. A zero-change content preview still requires both adapter
-   previews. Each command pins its
-   source reads to the HEAD of `main` resolved for that invocation,
-   independently of binary release tags.
+3. Preview content once and run `cumaru update agent <agent>` for each
+   selected adapter, even when the content preview is empty. To combine
+   Markdown and adapter refresh, pass `--prose` or `--skip-prose` to one
+   named adapter preview instead of running a separate content preview.
+   Report content and adapter changes separately. Each preview pins source
+   reads to one HEAD of `main`, independently of binary release tags.
 4. Confirm the source/local config-version gate succeeds. If the
    source config integer is higher, run `cumaru migrate` and execute its printed
    instructions under their own authorization and preservation boundaries.
@@ -105,26 +104,26 @@ Adopter prose must live inside a tag body to survive update. Local-only entities
 ## Targeted repairs
 
 ```bash
-cumaru update skills claude --apply
-cumaru update skills codex --with git --apply
-cumaru update commands opencode --apply
+cumaru update agent claude --apply
+cumaru update agent codex --with git --with pytest --apply
+cumaru update agent opencode --skip-prose --apply
 cumaru update config
-cumaru update agent opencode --apply
-cumaru update skills claude --clear
+cumaru update agent claude --clear
 cumaru update agent --clear
 ```
 
-Update refresh forms preview without `--apply`; project install has no preview. Clear forms mutate
-immediately without `--apply`: name an agent for scoped removal or omit it to
-clear that artifact surface across every supported adapter. In a Git work tree,
-every clear requires a clean committed baseline. Outside Git, Cumaru warns and
-continues without a Git recovery point.
+Update refresh forms preview without `--apply`; project install has no preview.
+`agent <agent>` refreshes the complete managed set: skills, supported command
+launchers, instructions, and applicable hooks, plugin, and fallback. Repeat
+`--with <skill>` to add or refresh explicit top-level opt-ins alongside that
+set. Validate them before mutation and leave unselected opt-ins untouched.
+`--prose` or `--skip-prose` can add a Markdown refresh to the same plan.
 
-Use `cumaru update skills <agent> --with <skill>` to add or refresh explicit
-top-level opt-ins after adoption. This path preserves `.cumaru/`, validates all
-requested skills before mutation, and does not refresh unrelated skill folders.
-Claude and Codex use skills directly; separate commands refresh is supported
-only by Generic (`none`) and OpenCode.
+`agent [<agent>] --clear` is offline and mutates immediately without `--apply`.
+Name an adapter for scoped removal or omit it to clear every adapter's managed
+footprint. Clear cannot combine with prose selectors or `--with`. In a Git work
+tree, clear requires a clean committed baseline; outside Git, Cumaru warns and
+continues without a Git recovery point.
 
 `config` reports reconciliation context for the agent: the global schema, domain
 defaults, model-incompatible properties, and a candidate diff. It never mutates

@@ -112,11 +112,15 @@ fn after_warm(root: &Path) -> Result<(), String> {
 
 /// Loads a safe v9 tree once, validates configured hosts, and reports independent cached health checks.
 pub(crate) fn inspect(root: &Path) -> Result<Report, String> {
-    inspect_with(root, None)
+    inspect_with(root, None, false)
 }
 
-/// Runs `inspect`, comparing drift against `fresh` main config text already downloaded in this run when given (issue 166).
-pub(crate) fn inspect_with(root: &Path, fresh: Option<&str>) -> Result<Report, String> {
+/// Reuses the downloaded main reference for refresh, or skips drift for offline cleanup.
+pub(crate) fn inspect_with(
+    root: &Path,
+    fresh: Option<&str>,
+    offline: bool,
+) -> Result<Report, String> {
     if paths::is_symlink(root) || !root.is_dir() {
         return Err("a real .cumaru/ directory is required; run cumaru install first".into());
     }
@@ -410,18 +414,20 @@ pub(crate) fn inspect_with(root: &Path, fresh: Option<&str>) -> Result<Report, S
         report.check("Graph review", false, warnings);
     }
 
-    let reuse = |_: &str| Ok(fresh.unwrap_or_default().as_bytes().to_vec());
-    let fetch: &dyn Fn(&str) -> Result<Vec<u8>, String> =
-        if fresh.is_some() { &reuse } else { &fetch_main };
-    let (blocking, drift_issues) = drift(
-        &root,
-        &config_text,
-        &config,
-        &today(),
-        fresh.is_some(),
-        fetch,
-    )?;
-    report.check("Configuration drift", blocking, drift_issues);
+    if !offline {
+        let reuse = |_: &str| Ok(fresh.unwrap_or_default().as_bytes().to_vec());
+        let fetch: &dyn Fn(&str) -> Result<Vec<u8>, String> =
+            if fresh.is_some() { &reuse } else { &fetch_main };
+        let (blocking, drift_issues) = drift(
+            &root,
+            &config_text,
+            &config,
+            &today(),
+            fresh.is_some(),
+            fetch,
+        )?;
+        report.check("Configuration drift", blocking, drift_issues);
+    }
     Ok(report)
 }
 

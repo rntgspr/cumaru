@@ -71,8 +71,9 @@ cumaru doctor [--quiet]
    any other write, rename, removal, or `.gitignore` failure is a warning and the
    downloaded text is still compared, issue 165). A failed fetch leaves
    `failed-<date>` so the rest of that day makes no request; the update
-   postcheck reuses the main config fetched by that update run (issue 166).
-   Update content never comes from this cache. Offline it uses a stale
+   apply postcheck reuses the main config fetched by that update run (issue 166).
+   The offline clear postcheck skips drift altogether. Update content never
+   comes from this cache. When doctor cannot reach main, it uses a stale
    matching file with a dated warning, or degrades to schema-only validation
    with a non-failing warning. A newer reference `version` turns the drift
    check into an error after every other check is reported (exit 1), directing

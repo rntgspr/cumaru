@@ -30,7 +30,7 @@ There is no `archive/` pillar here and the plan directory is removed on close,
 so with `deltas:` gone a tree without the `git` skill keeps no history layer at
 all. That is consistent, not a gap: the pillar states what is true now, and that
 claim stands on its own. If the user wants a history layer, install the skill
-with `cumaru update skills <agent> --with git --apply` and let the absorption commit message carry the
+with `cumaru update agent <agent> --with git --apply` and let the absorption commit message carry the
 plan key.
 
 **Verify** — `grep -rn 'deltas:' .cumaru/specs/` returns nothing.

@@ -27,7 +27,7 @@ main instead of a local source snapshot, without requiring an adopter tree.
 cumaru help domains
 cumaru install [agent <none|claude|codex|opencode>] [--domain <name>]
 cumaru bootstrap
-cumaru update skills <agent> --with <skill>...
+cumaru update agent <agent> --with <skill>...
 domains/__base/
 domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,focus,homebrew-management,ai-ccn}/
 ```
@@ -59,7 +59,7 @@ domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,foc
    only the structure its config describes, never places source-only
    skills/commands/migration and bootstrap prose in `.cumaru/`, then installs
    native artifacts separately. Optional skills are outside install; they are
-   added through `update skills <agent> --with <skill>`.
+   added through `update agent <agent> --with <skill>`.
 7. An omitted install adapter means generic; explicit targets are `claude`,
    `codex`, and `opencode`. Adapter choice is not persisted in config.
 8. Every `commands/cumaru/<name>.md` requires a regular
@@ -157,7 +157,7 @@ domains/{sdlc-full,sdlc-light,design-as-code,iac-basic,qa-basic,vault-memory,foc
 | `domains/<domain>/domain.md` | framework/domain author | Pillars, lifecycle, roles, and domain context. |
 | Universal mirrors | framework | Must match `__base` under `scripts/sync-domain-kernel.sh --check`. |
 | Domain skills and commands | framework/domain author | Installed only when the selected domain ships them. |
-| `update skills --with <skill>` | user | Opt-in top-level skill from main, validated before writes. |
+| `update agent <agent> --with <skill>` | user | Selects a top-level opt-in from main to add to the complete adapter refresh; validated before writes. |
 | `.cumaru/config.yaml` after install | adopter | Effective domain configuration; it carries no adapter selection. |
 
 ## Execution

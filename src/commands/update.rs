@@ -8,8 +8,7 @@ use std::process::{Command, ExitCode};
 use clap::{Args, ValueEnum};
 
 use crate::artifacts::{
-    self, Change, Surface, add, merge_json, plan_kimi_config, prune_namespace, publish, read,
-    read_change,
+    self, Change, add, merge_json, plan_kimi_config, prune_namespace, publish, read, read_change,
 };
 
 use crate::{
@@ -22,7 +21,7 @@ use crate::{
 
 #[derive(Args)]
 #[command(
-    override_usage = "cumaru update [<path>|config|skills <agent>|commands <agent>|agent <agent>] [--prose|--skip-prose] [--skills] [--apply|--clear] [--with <skill>...]"
+    override_usage = "cumaru update [<path>] [--prose|--skip-prose] [--apply]\n       cumaru update config\n       cumaru update agent <agent> [--prose|--skip-prose] [--with <skill>...] [--apply]\n       cumaru update agent [<agent>] --clear"
 )]
 pub struct UpdateArgs {
     /// Optional content scope or named mode followed by an explicit adapter.
@@ -31,11 +30,11 @@ pub struct UpdateArgs {
     /// Publishes the displayed refresh; preview is the default.
     #[arg(long, conflicts_with = "clear")]
     apply: bool,
-    /// Immediately removes the selected owned adapter surface, without remote access.
-    #[arg(long, conflicts_with = "with")]
+    /// Immediately removes the owned adapter integration; omit the name to clear all adapters.
+    #[arg(long, conflicts_with_all = ["with", "prose", "skip_prose"])]
     clear: bool,
-    /// Adds or refreshes only these top-level opt-in skills; repeatable in skills mode.
-    #[arg(long = "with")]
+    /// Adds or refreshes a top-level opt-in skill alongside the complete agent refresh; repeatable.
+    #[arg(long, value_name = "SKILL")]
     with: Vec<String>,
     /// Refreshes canonical Markdown prose, preserving local tag bodies.
     #[arg(long, conflicts_with = "skip_prose")]
@@ -43,17 +42,12 @@ pub struct UpdateArgs {
     /// Refreshes frontmatter and missing tag scaffolds while retaining local prose.
     #[arg(long)]
     skip_prose: bool,
-    /// Refreshes the complete explicit agent integration, including instructions and hooks.
-    #[arg(long)]
-    skills: bool,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 enum Mode {
     Content(String),
     Config,
-    Skills,
-    Commands,
     Agent,
 }
 
@@ -62,22 +56,11 @@ fn arguments(args: &UpdateArgs) -> Result<(Mode, Option<Adapter>), String> {
     let (mode, name) = match args.target.as_slice() {
         [] => (Mode::Content(".".into()), None),
         [mode] if mode == "config" => (Mode::Config, None),
-        [mode] if ["skills", "commands", "agent"].contains(&mode.as_str()) => (
-            match mode.as_str() {
-                "skills" => Mode::Skills,
-                "commands" => Mode::Commands,
-                _ => Mode::Agent,
-            },
-            None,
-        ),
-        [mode, name] if ["skills", "commands", "agent"].contains(&mode.as_str()) => (
-            match mode.as_str() {
-                "skills" => Mode::Skills,
-                "commands" => Mode::Commands,
-                _ => Mode::Agent,
-            },
-            Some(name),
-        ),
+        [mode] if mode == "agent" => (Mode::Agent, None),
+        [mode, name] if mode == "agent" => (Mode::Agent, Some(name)),
+        [mode, ..] if matches!(mode.as_str(), "skills" | "commands") => {
+            return Err("use update agent <agent> for a complete adapter refresh".into());
+        }
         [path] => {
             paths::validate_target_syntax(path)?;
             (Mode::Content(paths::normalize_target(Some(path))), None)
@@ -91,30 +74,22 @@ fn arguments(args: &UpdateArgs) -> Result<(Mode, Option<Adapter>), String> {
             })
         })
         .transpose()?;
-    if args.prose || args.skip_prose || args.skills {
-        if args.clear || !args.with.is_empty() || !matches!(mode, Mode::Content(_) | Mode::Agent) {
-            return Err(
-                "selectors require content or agent mode and cannot combine with --clear or --with"
-                    .into(),
-            );
-        }
-        if args.skills && (mode != Mode::Agent || adapter.is_none()) {
-            return Err("--skills requires agent <name>".into());
-        }
+    if (args.prose || args.skip_prose) && (mode == Mode::Config || args.clear) {
+        return Err("prose selectors require content or agent refresh".into());
     }
-    if matches!(mode, Mode::Content(_) | Mode::Config) && args.clear {
-        return Err("--clear requires skills, commands, or agent mode".into());
+    if args.clear && mode != Mode::Agent {
+        return Err("--clear requires agent mode".into());
     }
     if mode == Mode::Config && args.apply {
         return Err(
             "config reconciliation is read-only; edit the reported candidate deliberately".into(),
         );
     }
-    if !matches!(mode, Mode::Content(_) | Mode::Config) && !args.clear && adapter.is_none() {
+    if mode == Mode::Agent && !args.clear && adapter.is_none() {
         return Err("refresh requires an explicit adapter".into());
     }
-    if !args.with.is_empty() && mode != Mode::Skills {
-        return Err("--with is supported only in skills mode".into());
+    if !args.with.is_empty() && (mode != Mode::Agent || args.clear) {
+        return Err("--with requires agent <name> refresh".into());
     }
     for skill in &args.with {
         if skill.starts_with("cumaru-")
@@ -206,7 +181,7 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
                 Adapter::Opencode,
             ]
         }) {
-            clear_plan(&project, &mode, target, &mut changes)?;
+            artifacts::clear_plan(&project, target, &mut changes)?;
         }
     } else {
         let source = distribution::domain_source(domain)?;
@@ -300,26 +275,10 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
                     eprintln!("review: deprecated .cumaru/archive remains unchanged");
                 }
             }
-            _ => artifact_plan(
-                &project,
-                &root,
-                &source,
-                &mode,
-                adapter.unwrap(),
-                &args.with,
-                &mut changes,
-            )?,
+            Mode::Agent => {}
         }
-        if content_mode != Mode::Agent && args.skills {
-            artifact_plan(
-                &project,
-                &root,
-                &source,
-                &Mode::Agent,
-                adapter.unwrap(),
-                &[],
-                &mut changes,
-            )?;
+        if let Some(adapter) = adapter {
+            artifact_plan(&project, &root, &source, adapter, &args.with, &mut changes)?;
         }
     }
     changes.retain(|_, change| change.content != change.original);
@@ -393,7 +352,7 @@ fn execute(args: &UpdateArgs, mode: Mode, adapter: Option<Adapter>) -> Result<()
     if args.clear && kimi_cleared && read(&project, "AGENTS.md")?.is_some() {
         eprintln!("note: left root AGENTS.md untouched (Kimi adapter uses .kimi-code/AGENTS.md)");
     }
-    let report = super::doctor::inspect_with(&root, fresh_reference.as_deref())?;
+    let report = super::doctor::inspect_with(&root, fresh_reference.as_deref(), args.clear)?;
     print!("{}", report.render(true));
     if report.failed() {
         return Err("doctor postcheck failed; published changes remain for review/recovery".into());
@@ -431,168 +390,159 @@ fn inventory(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(files)
 }
 
-/// Plans complete framework skill or command replacement, pruning only the selected owned namespace.
+/// Plans the complete managed integration and any explicitly selected opt-ins.
 fn artifact_plan(
     project: &Path,
     root: &Path,
     source: &DomainSource,
-    mode: &Mode,
     target: Adapter,
     optins: &[String],
     changes: &mut BTreeMap<String, Change>,
 ) -> Result<(), String> {
-    if matches!(mode, Mode::Skills | Mode::Agent) {
-        if target == Adapter::Opencode {
-            warn_shared_opencode_skills(project);
+    if target == Adapter::Opencode {
+        warn_shared_opencode_skills(project);
+    }
+    let skill_dir = target.skills();
+    let mut expected = BTreeSet::new();
+    for (origin, mode) in source
+        .files
+        .iter()
+        .filter(|(path, _)| path.starts_with("skills/cumaru-"))
+    {
+        let relative = origin.strip_prefix("skills/").unwrap();
+        let name = relative.split('/').next().unwrap();
+        if !source
+            .files
+            .contains_key(&format!("skills/{name}/SKILL.md"))
+        {
+            return Err(format!("source skill has no SKILL.md: {name}"));
         }
-        let skill_dir = target.skills();
+        let path = format!("{skill_dir}/{relative}");
+        expected.insert(path.clone());
+        add(
+            project,
+            changes,
+            path,
+            Some(source.read(origin)?),
+            mode == "100755",
+        )?;
+    }
+    prune_namespace(project, skill_dir, true, &expected, changes)?;
+
+    for name in optins.iter().collect::<BTreeSet<_>>() {
+        let prefix = format!("skills/{name}/");
+        if !source
+            .repository_files
+            .contains_key(&format!("{prefix}SKILL.md"))
+        {
+            return Err(format!("main has no opt-in skill: {name}"));
+        }
+        for (origin, mode) in source
+            .repository_files
+            .iter()
+            .filter(|(path, _)| path.starts_with(&prefix))
+        {
+            let path = format!("{skill_dir}/{name}/{}", &origin[prefix.len()..]);
+            expected.insert(path.clone());
+            add(
+                project,
+                changes,
+                path,
+                Some(source.read_repository(origin)?),
+                mode == "100755",
+            )?;
+        }
+        prune_namespace(
+            project,
+            &format!("{skill_dir}/{name}"),
+            false,
+            &expected,
+            changes,
+        )?;
+    }
+
+    if let Some(commands) = target.commands() {
+        let namespace = format!("{commands}/cumaru");
         let mut expected = BTreeSet::new();
-        if optins.is_empty() {
-            for (origin, mode) in source
+        for (origin, mode) in source
+            .files
+            .iter()
+            .filter(|(path, _)| path.starts_with("commands/cumaru/") && path.ends_with(".md"))
+        {
+            let relative = origin.strip_prefix("commands/cumaru/").unwrap();
+            let skill = Path::new(relative)
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .ok_or("invalid command name")?;
+            if !source
                 .files
-                .iter()
-                .filter(|(path, _)| path.starts_with("skills/cumaru-"))
+                .contains_key(&format!("skills/cumaru-{skill}/SKILL.md"))
             {
-                let relative = origin.strip_prefix("skills/").unwrap();
-                let name = relative.split('/').next().unwrap();
-                if !source
-                    .files
-                    .contains_key(&format!("skills/{name}/SKILL.md"))
-                {
-                    return Err(format!("source skill has no SKILL.md: {name}"));
-                }
-                let path = format!("{skill_dir}/{relative}");
-                expected.insert(path.clone());
-                add(
-                    project,
-                    changes,
-                    path,
-                    Some(source.read(origin)?),
-                    mode == "100755",
-                )?;
+                return Err(format!("command has no namesake skill: {relative}"));
             }
-            prune_namespace(project, skill_dir, true, &expected, changes)?;
-        } else {
-            for name in optins.iter().collect::<BTreeSet<_>>() {
-                let prefix = format!("skills/{name}/");
-                if !source
-                    .repository_files
-                    .contains_key(&format!("{prefix}SKILL.md"))
-                {
-                    return Err(format!("main has no opt-in skill: {name}"));
-                }
-                for (origin, mode) in source
-                    .repository_files
-                    .iter()
-                    .filter(|(path, _)| path.starts_with(&prefix))
-                {
-                    let path = format!("{skill_dir}/{name}/{}", &origin[prefix.len()..]);
-                    expected.insert(path.clone());
-                    add(
-                        project,
-                        changes,
-                        path,
-                        Some(source.read_repository(origin)?),
-                        mode == "100755",
-                    )?;
-                }
-                prune_namespace(
-                    project,
-                    &format!("{skill_dir}/{name}"),
-                    false,
-                    &expected,
-                    changes,
-                )?;
-            }
-        }
-    }
-    if matches!(mode, Mode::Commands | Mode::Agent) {
-        if let Some(commands) = target.commands() {
-            let namespace = format!("{commands}/cumaru");
-            let mut expected = BTreeSet::new();
-            for (origin, mode) in source
-                .files
-                .iter()
-                .filter(|(path, _)| path.starts_with("commands/cumaru/") && path.ends_with(".md"))
-            {
-                let relative = origin.strip_prefix("commands/cumaru/").unwrap();
-                let skill = Path::new(relative)
-                    .file_stem()
-                    .and_then(|name| name.to_str())
-                    .ok_or("invalid command name")?;
-                if !source
-                    .files
-                    .contains_key(&format!("skills/cumaru-{skill}/SKILL.md"))
-                {
-                    return Err(format!("command has no namesake skill: {relative}"));
-                }
-                let path = format!("{namespace}/{relative}");
-                expected.insert(path.clone());
-                add(
-                    project,
-                    changes,
-                    path,
-                    Some(source.read(origin)?),
-                    mode == "100755",
-                )?;
-            }
-            prune_namespace(project, &namespace, false, &expected, changes)?;
-        } else if *mode == Mode::Commands {
-            return Err("this adapter uses skills directly and has no separate commands".into());
-        }
-    }
-    if *mode == Mode::Agent {
-        let disciplines = super::hooks::discipline_paths(root)?;
-        if !disciplines.iter().any(|(name, _)| name == "index.md") {
-            return Err("missing installed discipline index".into());
-        }
-        if disciplines.len() == 1 {
-            return Err("no installed disciplines".into());
-        }
-        if let Some(path) = target.instructions() {
-            let mut files = BTreeMap::new();
-            if target == Adapter::None {
-                for host in inventory(root)?
-                    .into_iter()
-                    .filter(|path| path.starts_with("disciplines/") && path.ends_with(".md"))
-                {
-                    let bytes = fs::read(root.join(&host)).map_err(|e| e.to_string())?;
-                    files.insert(host, bytes);
-                }
-            }
-            let before = read(project, path)?;
-            let existing = before
-                .as_deref()
-                .map(std::str::from_utf8)
-                .transpose()
-                .map_err(|e| e.to_string())?;
+            let path = format!("{namespace}/{relative}");
+            expected.insert(path.clone());
             add(
                 project,
                 changes,
-                path.into(),
-                Some(
-                    adapter::markdown(target, existing, &files)
-                        .map_err(|e| format!("{path}: {e}"))?
-                        .into_bytes(),
-                ),
-                false,
+                path,
+                Some(source.read(origin)?),
+                mode == "100755",
             )?;
-        } else {
-            artifacts::plan_opencode(project, false, changes)?;
         }
-        if let Some(path) = target.hooks() {
-            merge_json(project, path, "hooks", false, changes)?;
+        prune_namespace(project, &namespace, false, &expected, changes)?;
+    }
+
+    let disciplines = super::hooks::discipline_paths(root)?;
+    if !disciplines.iter().any(|(name, _)| name == "index.md") {
+        return Err("missing installed discipline index".into());
+    }
+    if disciplines.len() == 1 {
+        return Err("no installed disciplines".into());
+    }
+    if let Some(path) = target.instructions() {
+        let mut files = BTreeMap::new();
+        if target == Adapter::None {
+            for host in inventory(root)?
+                .into_iter()
+                .filter(|path| path.starts_with("disciplines/") && path.ends_with(".md"))
+            {
+                let bytes = fs::read(root.join(&host)).map_err(|e| e.to_string())?;
+                files.insert(host, bytes);
+            }
         }
-        if target == Adapter::Kimi {
-            add(
-                project,
-                changes,
-                adapter::KIMI_MARKER.into(),
-                Some(adapter::kimi_marker_body()),
-                false,
-            )?;
-            plan_kimi_config(changes)?;
-        }
+        let before = read(project, path)?;
+        let existing = before
+            .as_deref()
+            .map(std::str::from_utf8)
+            .transpose()
+            .map_err(|e| e.to_string())?;
+        add(
+            project,
+            changes,
+            path.into(),
+            Some(
+                adapter::markdown(target, existing, &files)
+                    .map_err(|e| format!("{path}: {e}"))?
+                    .into_bytes(),
+            ),
+            false,
+        )?;
+    } else {
+        artifacts::plan_opencode(project, false, changes)?;
+    }
+    if let Some(path) = target.hooks() {
+        merge_json(project, path, "hooks", false, changes)?;
+    }
+    if target == Adapter::Kimi {
+        add(
+            project,
+            changes,
+            adapter::KIMI_MARKER.into(),
+            Some(adapter::kimi_marker_body()),
+            false,
+        )?;
+        plan_kimi_config(changes)?;
     }
     Ok(())
 }
@@ -675,22 +625,6 @@ fn recovery(project: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Maps the selected update mode to the shared owned-artifact cleanup planner.
-fn clear_plan(
-    project: &Path,
-    mode: &Mode,
-    target: Adapter,
-    changes: &mut BTreeMap<String, Change>,
-) -> Result<(), String> {
-    let surface = match mode {
-        Mode::Skills => Surface::Skills,
-        Mode::Commands => Surface::Commands,
-        Mode::Agent => Surface::Agent,
-        _ => return Err("clear requires an artifact mode".into()),
-    };
-    artifacts::clear_plan(project, &surface, target, changes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -705,10 +639,9 @@ mod tests {
             with: vec![],
             prose: false,
             skip_prose: false,
-            skills: false,
         };
         assert_eq!(arguments(&args).unwrap(), (Mode::Content(".".into()), None));
-        args.skills = true;
+        args.target = vec!["agent".into()];
         assert!(arguments(&args).is_err());
         args.target = vec!["agent".into(), "codex".into()];
         args.skip_prose = true;
@@ -719,18 +652,17 @@ mod tests {
         args.clear = true;
         assert!(arguments(&args).is_err());
         args.clear = false;
-        args.skills = false;
         args.skip_prose = false;
-        args.target = vec!["skills".into()];
+        args.target = vec!["agent".into()];
         assert!(arguments(&args).is_err());
         args.clear = true;
-        assert_eq!(arguments(&args).unwrap(), (Mode::Skills, None));
+        assert_eq!(arguments(&args).unwrap(), (Mode::Agent, None));
         args.clear = false;
         args.target.push("codex".into());
         args.with.push("git".into());
         assert_eq!(
             arguments(&args).unwrap(),
-            (Mode::Skills, Some(Adapter::Codex))
+            (Mode::Agent, Some(Adapter::Codex))
         );
         args.with[0] = "../outside".into();
         assert!(arguments(&args).is_err());
@@ -760,7 +692,7 @@ mod tests {
         .unwrap();
         fs::write(project.join(".agents/skills/mine/SKILL.md"), "mine").unwrap();
         let mut changes = BTreeMap::new();
-        clear_plan(&project, &Mode::Skills, Adapter::Codex, &mut changes).unwrap();
+        artifacts::clear_plan(&project, Adapter::Codex, &mut changes).unwrap();
         assert_eq!(changes.len(), 2);
         fs::write(
             project.join(".agents/skills/cumaru-old/SKILL.md"),

@@ -20,7 +20,7 @@ installs its skills, and wires the requested adapter's instructions; only
 Generic and OpenCode also receive command launchers. Adapter
 selection is stateless; install does not write an `agent` field to config.
 The CLI refuses an existing tree. Use `cumaru update` for refresh and
-`cumaru update skills <agent> --with <skill>` for opt-in skills; see `cumaru install --help` for fresh-install adapters and options.
+`cumaru update agent <agent> --with <skill>` for opt-in skills; see `cumaru install --help` for fresh-install adapters and options.
 
 ## Bootstrap
 

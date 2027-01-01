@@ -128,7 +128,7 @@ cumaru install --domain focus                        # directive-driven threads 
 cumaru install --domain homebrew-management          # Homebrew tap formulae and casks
 cumaru install --domain ai-ccn                       # AI creator network profiles and posts
 cumaru install --domain base                         # build a custom domain
-cumaru update skills codex --with git --apply         # add an opt-in after adoption
+cumaru update agent codex --with git --apply          # refresh Codex and add the Git opt-in
 ```
 
 Install creates `.cumaru/` and the selected agent artifacts. Run `cumaru doctor`
@@ -177,7 +177,7 @@ ranking while retaining the package; pull verifies and re-enables it. See [conte
 | `cumaru context "query"` | Rank local Markdown offline with a cached encoder or lightweight fallback; [guide](docs/context.md) |
 | `cumaru model list` / `pull <name>` / `release` | Read the closed catalog, download/enable an optional encoder, or restore lightweight ranking while retaining the cache; [guide](docs/model.md) |
 | `cumaru fs` | Perform guarded file operations inside `.cumaru/` |
-| `cumaru update` | Preview or directly refresh framework content at the installed integer version |
+| `cumaru update` | Preview or refresh framework Markdown and, with `agent <agent>`, the complete managed adapter at the installed config version |
 | `cumaru upgrade` | Replace the native binary; `--check` only compares build identity with the latest GitHub tag |
 | `cumaru migrate` | Print the current read-only, LLM-executed migration instructions |
 | `cumaru bootstrap` | Print the read-only post-install bootstrap steps for the installed domain |

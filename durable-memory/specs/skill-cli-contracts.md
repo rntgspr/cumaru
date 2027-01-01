@@ -23,18 +23,21 @@ skills own semantic workflows and do not imply additional command capabilities.
    rows contain path, line, and literal H1-H6 heading. Relations and targets
    require reading selected frontmatter; structural inventories do not live in tags.
 3. Project install writes after preflight and defaults to base. Domain-specific
-   recipes select their own domain explicitly. Optional skills use update skills,
-   and Claude/Codex receive skills directly rather than separate command files.
+   recipes select their own domain explicitly. Optional skills use
+   `update agent <agent> --with <skill>` alongside the complete adapter refresh.
+   Claude, Codex, and Kimi invoke skills directly rather than through command files.
 4. Update previews do not mutate; apply and clear enforce conditional Git
    recovery and preserve adopter bodies and siblings. Config reconciliation is
    read-only. Filesystem primitives do not promise multi-file atomicity.
-5. Installed skill references to knowledge use project-root `.cumaru/` paths,
-   not relative paths into the source package. Sibling skill links remain portable.
+5. Installed skill references to knowledge identify paths in the installed tree,
+   not paths into the source package. Pass tree-relative paths to `tree`, `map`,
+   and `get`. Sibling skill links remain portable in the native skill directory.
 6. Doctor validates structural health offline. It does not prove acceptance,
    custom-link meaning, requirements language, or freshness against main.
-7. Native command forms omit retired source/filter/typed-tag flags. Migration
-   can inspect legacy bodies with config-free tag listing or direct host reads;
-   an old declaration does not bypass native schema validation.
+7. Native command forms omit retired source/filter/typed-tag flags. Use
+   config-free `cumaru tag all --body` for legacy tag bodies or `cumaru get`
+   for the exact Markdown host; an old declaration does not bypass native
+   schema validation.
 
 ## Planning decisions and SDLC plan prose
 
@@ -65,19 +68,30 @@ the domain's plan and handoff contracts; domains without plans apply directly.
 It neither imports disciplines nor adds a native CLI subcommand. Every domain
 receives its skill and Generic/OpenCode launcher through universal synchronization.
 
-The universal `cumaru-search` recipe owns read-only knowledge discovery when
-the owning file is unknown. `cumaru-first` routes that need to the installed
-skill; the [canonical recipe](../../domains/__base/skills/cumaru-search/SKILL.md)
-defines tool selection and content verification without duplicating the policy
-in the discipline. Every route, exact identifiers and literal phrases included,
-starts at a Cumaru surface (`context`, `tree`, or `map`) so that summaries and
-declared relations stay in view; raw `rg` over `.cumaru/` is the second
-option after a Cumaru surface, and the agent then expands the declared relations of each
-selected host. A Markdown `context` row passes to `get` unchanged; a `./`
-source row is read project-relative with normal tools, since `get` reads only
-`.cumaru/` Markdown. Every domain receives the skill and its Generic/OpenCode
-launcher through universal synchronization. The inventory below is the earlier
-review snapshot, before this addition.
+The universal [`cumaru-first` discipline](../../domains/__base/disciplines/cumaru-first.md)
+requires CLI-only discovery and retrieval in the installed tree (`.cumaru/`
+or the installed `CUMARU_ROOT`), including known paths. When the owning file
+is unknown, use the installed [cumaru-search recipe](../../domains/__base/skills/cumaru-search/SKILL.md)
+with `context` (including exact terms) or `tree` for discovery, `map` for
+sections, and `get` for content. For a known file, skip discovery and use
+`get` or `map` followed by `get`. Verify selected evidence and follow relevant
+declared relations. If the CLI cannot retrieve the evidence, report the gap;
+never fall back to direct reads or raw searches in the installed tree.
+Adapter-managed bootstrap and the native skill directory are separate surfaces.
+
+The universal [cumaru-role recipe](../../domains/__base/skills/cumaru-role/SKILL.md)
+re-discovers installed disciplines with `tree` rather than filesystem globs.
+Complete reloads can exceed the [`get` per-call budget](../../docs/get.md#failures);
+read smaller batches or line ranges in the same order, not by switching to
+raw tools.
+
+Pass a tree-relative Markdown `context` row to `get` unchanged. Source outside
+the tree remains searchable and readable with normal tools, including the
+lines identified by a `./` source row relative to the project root. Source
+indexing is optional and requires explicit [`meta.context.source`](../../docs/context.md#scopes)
+entries; it does not extend the [OpenCode guard](agent-adapters.md#opencode-v2).
+Every domain receives the skill and its Generic/OpenCode launcher through
+universal synchronization. The inventory below is the earlier review snapshot.
 
 The 2026-10-03 review accounts for 99 SKILL.md files: 91 domain files and eight
 optional files. Six universal recipes are reviewed at base and verified across

@@ -6,7 +6,7 @@ Describe 'slash command skill launchers'
     kernel=$(grep -nF '.cumaru/index.md' "$skill" | head -n 1 | cut -d: -f1)
     domain=$(grep -nF '.cumaru/domain.md' "$skill" | head -n 1 | cut -d: -f1)
     index=$(grep -nF '.cumaru/disciplines/index.md' "$skill" | head -n 1 | cut -d: -f1)
-    bodies=$(grep -nF 'every remaining regular' "$skill" | head -n 1 | cut -d: -f1)
+    bodies=$(grep -nF 'use `cumaru get` on every remaining regular' "$skill" | head -n 1 | cut -d: -f1)
     tree=$(grep -nF 'cumaru tree . --rows' "$skill" | head -n 1 | cut -d: -f1)
 
     test -n "$kernel" && test "$kernel" -lt "$domain" &&

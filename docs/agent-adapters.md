@@ -32,15 +32,17 @@ discipline, then the root candidate projection. Every discipline is loaded;
 application. Missing strictness is invalid and treated as `0/10`.
 
 Invoking the universal `cumaru-role` skill repeats that same ordered bootstrap
-before loading the requested role: kernel, domain, discipline index, remaining
-regular disciplines in C-locale path order, then `cumaru tree . --rows`. Role
-reload changes context only and never writes active-role state.
+before loading the requested role: use `cumaru get` for the kernel, domain,
+discipline index, and remaining regular disciplines in C-locale path order,
+then `cumaru tree . --rows` for root candidates. If the disciplines exceed
+[`get`'s per-call budget](get.md#failures), split the calls without changing
+read order. Role reload changes context only and never writes active-role state.
 
 1. **`.cumaru/index.md`, `.cumaru/domain.md`, and `.cumaru/disciplines/*.md`**
    load eagerly, with the discipline index before discipline bodies where the
    adapter exposes deterministic file order. Claude, Codex, and Kimi, which have hooks, keep only a
-   fallback pointer to the disciplines in the managed `CUMARU-HOOK`; Generic
-   receives their bodies inside it. [OpenCode V2](#opencode-v2) uses a context
+   fallback to `cumaru hooks session` and `cumaru hooks prompt` in the managed
+   `CUMARU-HOOK`; Generic receives the discipline bodies inside it. [OpenCode V2](#opencode-v2) uses a context
    plugin with static fallback instructions. `domain.md` must be eager because
    it carries the pillars, roles, and the execution-discipline
    trigger table — a `depends-on` alone is a prunable signal, not a guarantee.
@@ -53,15 +55,14 @@ reload changes context only and never writes active-role state.
    `summary`, and path, so the rules stay in view as the conversation grows.
    It reads only local files, prints nothing outside an installation, and on
    invalid metadata or budget overflow prints a single diagnostic line.
-4. **The read redirect** uses `cumaru hooks pretool` on supported shell tool
-   calls. [OpenCode V2](#opencode-v2) runs it through a permission hook. When
-   a `cat`, `head`, `tail`, or non-in-place `sed` targets a `.cumaru/` Markdown
-   path, it denies the call with a reason that points to
-   [`cumaru map`](map.md) and [`cumaru get`](get.md); every other command,
-   malformed input, and non-shell tool passes silently. It always exits 0 and
-   never waits more than two seconds for stdin, so a terminal or a pipe left
-   open passes the call through instead of hanging; on a terminal it prints a
-   usage line to stderr.
+4. **The shell read redirect** uses `cumaru hooks pretool` on supported shell
+   tool calls. When it recognizes `cat`, `head`, `tail`, or non-in-place `sed`
+   targeting Markdown in the installed tree, it denies the call with guidance
+   to use [`cumaru map`](map.md) and [`cumaru get`](get.md). The native hook
+   passes other commands, malformed input, and non-shell tools through. It
+   always exits 0 and waits at most two seconds for stdin; on a terminal it
+   prints a usage line to stderr. [OpenCode V2](#opencode-v2) uses this hook
+   alongside targeted native reads and searches.
 
 Where the client has a session-start event, Cumaru registers the projection as
 a hook so it runs exactly once per context, independent of model judgment:
@@ -174,14 +175,16 @@ cumaru install agent codex
 cumaru install agent opencode
 cumaru install agent kimi             # also merges user-wide ~/.kimi-code/config.toml hooks
 
-cumaru update agent opencode --apply  # install the complete OpenCode set
-cumaru update skills claude --apply   # install Claude skills only
-cumaru update skills codex --with git --apply # add one Codex opt-in
+cumaru update agent opencode --apply         # refresh the complete OpenCode set
+cumaru update agent codex --with git --apply  # refresh Codex and add the Git opt-in
 cumaru update agent claude --clear    # immediately clear Claude-owned files
 cumaru update agent --clear           # immediately clear every adapter set
 ```
 
-Project install writes after preflight and has no preview. Update refresh forms preview unless `--apply` is present. `--clear` is
+Project install writes after preflight and has no preview. `update agent
+<agent>` previews the complete managed adapter refresh unless `--apply` is
+present. Repeat `--with <skill>` to add opt-ins; unselected opt-ins remain
+untouched. Offline `agent [<agent>] --clear` is
 the exception: it mutates immediately after the Git recovery check and does not
 require `--apply`. In a Git work tree, pending changes block the operation;
 outside Git, Cumaru warns and continues without a recovery point. With an agent
@@ -223,28 +226,69 @@ tree selected. It adds their nonempty output to system context in that order
 on each conversation request, including continuations after a tool call,
 without modifying stored messages. It does not run for auxiliary requests
 such as title generation. If either payload is absent,
-`.opencode/cumaru-context.md` tells the agent how to load the discipline bodies
-and root candidates or run the prompt digest itself. Doctor checks the
-installed config, fallback, and plugin files, not runtime delivery.
+`.opencode/cumaru-context.md` directs the agent to run `cumaru hooks session`
+or `cumaru hooks prompt` from the project root, with `CUMARU_ROOT=<name>`
+prefixed for a renamed tree. Doctor checks the installed config, fallback,
+and plugin files, not runtime delivery.
 
-**Read redirect.** The V2 [permission hook](https://opencode.ai/docs/build/plugins/server#permissions-1)
-passes shell command text exposed by OpenCode to `cumaru hooks pretool`. A
-matching read of Markdown in the selected tree is denied with the `cumaru map`
-and `cumaru get` guidance as the tool result; the conversation can continue.
-OpenCode keeps explicit denials from its config without calling the hook.
-Non-matches or hook failures leave the existing permission decision unchanged.
-The hook matches command text without resolving paths against the shell's
-working directory. It guides navigation and does not sandbox the filesystem.
-With a renamed tree, the native denial still says `.cumaru/`; run `cumaru map`
-and `cumaru get` with the project's `CUMARU_ROOT` set.
+**Installed knowledge.** Use the Cumaru CLI to discover and read the installed
+knowledge tree (`.cumaru/` or the configured installation name), even when you
+know the file path. Use [`cumaru context`](context.md) or [`cumaru tree`](tree.md)
+for discovery, [`cumaru map`](map.md) to outline a file, and [`cumaru get`](get.md)
+to read it. Use tree-relative selectors; run from the project root with the
+installed `CUMARU_ROOT` for a renamed tree. If the CLI cannot retrieve the
+content, report the gap without falling back to direct reads or raw searches
+in the tree. The rule does not replace adapter-managed bootstrap. Use ordinary
+tools for project files outside the tree, even if opted into the
+[`meta.context.source` index](context.md#scopes).
+
+**Targeted read and search guard.** The V2 [permission hook](https://opencode.ai/docs/build/plugins/server#permissions-1)
+denies these tool calls before they return content:
+
+- Native `read` with a path in `resources` at or under the installed tree.
+- Native `grep` or `glob` with `metadata.path` at or under the installed tree.
+- A simple shell `rg` command with a positional pattern and a literal path
+  operand explicitly targeting the tree. Relative operands are interpreted
+  from the project root because the permission event does not provide the
+  shell's working directory.
+- The existing `cumaru hooks pretool` matches for shell reads of Markdown in
+  the tree (`cat`, `head`, `tail`, and non-in-place `sed`).
+
+The native path and `rg` checks use lexical containment, not filesystem alias
+resolution. The guard returns CLI guidance as the denial reason. Explicit
+configured denies remain final; non-matches and unsuccessful `pretool` calls
+leave the existing decision unchanged. The guard does not cover broad searches
+that do not explicitly target the tree or arbitrary shell forms. It is not a
+filesystem sandbox. Real-model adherence to the CLI-only guidance remains
+unverified.
 
 **Shared skills.** OpenCode can also discover `.agents/skills/`, which Generic
-and Codex share. OpenCode skill or agent refresh warns about existing shared
+and Codex share. OpenCode refresh warns about existing shared
 Cumaru skills and leaves them untouched. Before deleting shared copies, confirm
 that no other adapter needs them and obtain explicit user approval. Scoped
 `cumaru update agent opencode --clear` removes the native Cumaru plugin,
 fallback, skills, commands, and config entries, leaving `.agents/skills/`
 untouched. All-adapter clear and uninstall have a broader scope.
+
+### Refresh and verify an existing OpenCode project
+
+Updating or rebuilding the binary does not install the project plugin or replace
+installed skills. From the adopter root, run `cumaru update agent opencode --prose`
+to preview the integration and framework Markdown refresh together. Review the
+plan, then rerun it with `--apply` on a clean committed baseline if the project
+uses Git. Omit `--prose` to refresh only the integration.
+
+OpenCode must resolve `cumaru` on the server process's `PATH`; the version in
+your terminal alone does not prove that. After refresh, open a new session and
+test `/cumaru/role <role>` with a declared role. Use `/reload` if OpenCode has
+not picked up the project changes. Check the tool trace for CLI discovery and
+retrieval, not just the final answer. If an old recipe still runs, check which
+skill copy OpenCode loaded before changing anything under `.agents/skills/`.
+
+Role loading, automatic discipline delivery, denial before content is returned,
+and a model's choice to use the CLI without being prompted are separate checks.
+See the [runtime verification](../durable-memory/specs/agent-adapters.md#verification)
+for the scripted checks and their limits.
 
 ## Upstream contracts
 

@@ -8,13 +8,6 @@ use crate::{
     paths,
 };
 
-#[derive(PartialEq)]
-pub(crate) enum Surface {
-    Skills,
-    Commands,
-    Agent,
-}
-
 pub(crate) struct Change {
     pub(crate) path: String,
     pub(crate) original: Option<Vec<u8>>,
@@ -280,23 +273,18 @@ pub(crate) fn plan_opencode(
     Ok(())
 }
 
-/// Clears one adapter footprint or selected artifact surface without resolving a remote release.
+/// Clears one owned adapter footprint without resolving a remote release.
 pub(crate) fn clear_plan(
     project: &Path,
-    mode: &Surface,
     target: Adapter,
     changes: &mut BTreeMap<String, Change>,
 ) -> Result<(), String> {
-    if matches!(mode, Surface::Skills | Surface::Agent) {
-        prune_namespace(project, target.skills(), true, &BTreeSet::new(), changes)?;
-    }
-    if matches!(mode, Surface::Commands | Surface::Agent)
-        && let Some(commands) = target.commands().or(if target == Adapter::Claude {
-            Some(".claude/commands")
-        } else {
-            None
-        })
-    {
+    prune_namespace(project, target.skills(), true, &BTreeSet::new(), changes)?;
+    if let Some(commands) = target.commands().or(if target == Adapter::Claude {
+        Some(".claude/commands")
+    } else {
+        None
+    }) {
         prune_namespace(
             project,
             &format!("{commands}/cumaru"),
@@ -305,45 +293,44 @@ pub(crate) fn clear_plan(
             changes,
         )?;
     }
-    if *mode == Surface::Agent {
-        if let Some(path) = target.instructions() {
-            if let Some(before) = read(project, path)? {
-                add(
-                    project,
-                    changes,
-                    path.into(),
-                    Some(
-                        adapter::clear(
-                            std::str::from_utf8(&before).map_err(|e| e.to_string())?,
-                            "markdown",
-                        )
-                        .map_err(|e| format!("{path}: {e}"))?
-                        .into_bytes(),
-                    ),
-                    false,
-                )?;
-            }
-        } else {
-            plan_opencode(project, true, changes)?;
-        }
-        if let Some(path) = target.hooks() {
-            merge_json(project, path, "hooks", true, changes)?;
 
-            // A hooks file emptied by this clear is removed, matching uninstall.
-            if let Some(change) = changes.get_mut(path)
-                && change.original != change.content
-                && let Some(content) = &change.content
-                && serde_json::from_slice::<serde_json::Value>(content)
-                    .ok()
-                    .and_then(|value| value.as_object().map(|object| object.is_empty()))
-                    == Some(true)
-            {
-                change.content = None;
-            }
+    if let Some(path) = target.instructions() {
+        if let Some(before) = read(project, path)? {
+            add(
+                project,
+                changes,
+                path.into(),
+                Some(
+                    adapter::clear(
+                        std::str::from_utf8(&before).map_err(|e| e.to_string())?,
+                        "markdown",
+                    )
+                    .map_err(|e| format!("{path}: {e}"))?
+                    .into_bytes(),
+                ),
+                false,
+            )?;
         }
-        if target == Adapter::Kimi && read(project, adapter::KIMI_MARKER)?.is_some() {
-            add(project, changes, adapter::KIMI_MARKER.into(), None, false)?;
+    } else {
+        plan_opencode(project, true, changes)?;
+    }
+    if let Some(path) = target.hooks() {
+        merge_json(project, path, "hooks", true, changes)?;
+
+        // A hooks file emptied by this clear is removed, matching uninstall.
+        if let Some(change) = changes.get_mut(path)
+            && change.original != change.content
+            && let Some(content) = &change.content
+            && serde_json::from_slice::<serde_json::Value>(content)
+                .ok()
+                .and_then(|value| value.as_object().map(|object| object.is_empty()))
+                == Some(true)
+        {
+            change.content = None;
         }
+    }
+    if target == Adapter::Kimi && read(project, adapter::KIMI_MARKER)?.is_some() {
+        add(project, changes, adapter::KIMI_MARKER.into(), None, false)?;
     }
     Ok(())
 }

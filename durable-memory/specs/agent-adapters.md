@@ -24,8 +24,8 @@ separate command files.
 
 ```text
 cumaru install [agent <none|claude|codex|kimi|opencode>]
-cumaru update agent <none|claude|codex|kimi|opencode> [--skills] [--apply|--clear]
-cumaru update skills|commands|agent --clear
+cumaru update agent <none|claude|codex|kimi|opencode> [--prose|--skip-prose] [--with <skill>]... [--apply]
+cumaru update agent [<agent>] --clear
 cumaru uninstall [-y|--yes]
 cumaru hooks session|prompt [--kimi]
 cumaru hooks pretool
@@ -47,7 +47,7 @@ cumaru hooks pretool
 5. Generic and OpenCode commands forward `$ARGUMENTS` to a required namesake
    skill. The command contains no workflow recipe, and source validation rejects
    command-without-skill packages before adapter writes. Claude, Codex, and Kimi
-   reject a separate commands refresh; legacy Claude commands under
+   invoke skills directly; legacy Claude commands under
    `.claude/commands/cumaru/` remain Cumaru-owned for clear and uninstall.
 6. Kimi Code CLI loads hooks only from user-level `$KIMI_CODE_HOME/config.toml`
    (default `~/.kimi-code/config.toml`). Kimi install/apply merges three owned,
@@ -89,18 +89,16 @@ cumaru hooks pretool
    without a `plugins` config entry. At V2 `context` model dispatch, run
    `cumaru hooks session` and `cumaru hooks prompt` in parallel from the root
    derived from the plugin entrypoint, using the installed `CUMARU_ROOT` value.
+   The executable must be on the OpenCode server process's `PATH`; rebuilding
+   or upgrading it does not refresh the project adapter files.
    Append nonempty stdout to model system context in that order without
    modifying stored messages. This runs on every conversation request,
    including tool continuations, not auxiliary requests such as titles.
    Each subprocess has a two-second timeout and a 65,536/32,768-byte output
-   budget respectively. If payloads are absent, the fallback describes how to
-   retrieve them. The V2 `permission.evaluate` hook passes `shell` tool
-   resources as command text to `cumaru hooks pretool` with the same project
-   and tree selector, a two-second timeout, and an 8,192-byte output budget.
-   Only a valid native denial with a reason changes the permission decision.
-   An existing denial is preserved. The reason is returned as a tool error,
-   not appended to system context. This recognizes shell read patterns; it
-   does not enforce general filesystem access.
+   budget respectively. For a missing payload, the generated fallback directs
+   the agent to run `cumaru hooks session` or `cumaru hooks prompt` from the
+   project root, with `CUMARU_ROOT=<name>` prefixed for a renamed tree.
+   The fallback does not direct the agent to read installed files directly.
 4. Refresh warns about shared Cumaru skills in `.agents/skills/` and leaves
    them intact. Removing them requires confirming that no other adapter needs
    them and explicit user approval. Explicit OpenCode clear never removes those
@@ -108,6 +106,44 @@ cumaru hooks pretool
    artifacts. Cleanup removes only marked generated context files.
 5. OpenCode launchers use `/cumaru/<name>`. Doctor checks exact ordered owned
    entries and generated file contents; it does not run the plugin.
+
+### Targeted read and search guard
+
+The [CLI-only skill contract](skill-cli-contracts.md#review-coverage) applies to
+agent reads and searches of the installed tree in an adopter, including known
+paths. It does not alter adapter-managed context delivery, native skills, or
+ordinary access to project files outside the tree. External source indexing
+requires an explicit [`meta.context.source`](../../docs/context.md#scopes)
+selection and does not extend the guard to those files.
+
+The [V2 `permission.evaluate` hook](https://opencode.ai/docs/build/plugins/server#permissions-1)
+acts only on tool-sourced events. Explicit configured denies are final;
+the plugin also leaves an incoming `deny` untouched. It sets `deny` before
+execution for these matches:
+
+| Action | Match |
+|---|---|
+| `read` | Any path in `resources` at or below the installed tree. |
+| `grep`, `glob` | `metadata.path` at or below the installed tree; `resources` is not the search location. |
+| `shell` | A simple `rg` invocation with a positional pattern followed by one or more literal paths, at least one at or below the tree. Recognition allows a limited set of leading flags and an optional `--`. |
+
+The comparison normalizes paths lexically and requires an exact root match
+or a descendant at a directory boundary. Relative paths resolve from the
+project root. Shell permission events expose command text but not the shell's
+working directory, so the `rg` check does not infer a per-call workdir.
+The denial is a tool error with CLI guidance (including the renamed-root
+prefix when applicable), not a system-context addition.
+
+Other shell calls with the installed root followed by `/` in their command
+text still go through the existing `cumaru hooks pretool` Markdown reader
+check (`cat`, `head`, `tail`, and non-in-place `sed`). It runs from the same
+project with the same root selector, a two-second timeout, and an 8,192-byte
+output budget. Only valid deny output with a nonempty reason changes the
+permission decision. No match or hook failure leaves it unchanged.
+
+This is a targeted workflow guard. It does not resolve aliases such as
+symlinks, inspect broad search results, or interpret arbitrary shell syntax.
+It is not a filesystem sandbox.
 
 ## Inputs and ownership
 
@@ -157,8 +193,8 @@ cumaru hooks pretool
    Codex entries set `additionalContextLimit: 0`. `UserPromptSubmit` runs
    `cumaru hooks prompt` before every prompt: the kernel `summary:` line, then
    the discipline digest. Their static instruction
-   block imports kernel and domain only and keeps a fallback pointer to read
-   every discipline when hook context is missing. Generic uses static
+   block imports kernel and domain only and points to `cumaru hooks session`
+   and `cumaru hooks prompt` if their context is missing. Generic uses static
    instructions; [OpenCode V2](#opencode-v2) injects both payloads at model dispatch.
 
 The universal `cumaru-role` skill repeats kernel, domain, discipline-index,
@@ -211,7 +247,7 @@ not one filesystem-wide atomic operation.
 | [`../../src/adapter.rs`](../../src/adapter.rs) | Adapter paths, ordered instruction blocks, OpenCode entries, and owned hook merge/cleanup. |
 | [`../../src/artifacts.rs`](../../src/artifacts.rs) | Owned skill/command namespaces, clear planning, exact JSON merges, and direct publication. |
 | [`../../src/opencode_config.rs`](../../src/opencode_config.rs) | Project config selection and localized JSON/JSONC edits. |
-| [`../../src/opencode-plugin.js`](../../src/opencode-plugin.js) | OpenCode V2 model-dispatch context and shell read redirect. |
+| [`../../src/opencode-plugin.js`](../../src/opencode-plugin.js) | OpenCode V2 model-dispatch context and targeted read/search permission guard. |
 | [`../../src/commands/install.rs`](../../src/commands/install.rs) | Project install and initial adapter materialization. |
 | [`../../src/commands/update.rs`](../../src/commands/update.rs) | Preview, conditional Git recovery check, direct adapter mutation, clear, and postcheck. |
 | [`../../src/commands/uninstall.rs`](../../src/commands/uninstall.rs) | Removal of every Cumaru-owned adapter artifact. |
@@ -226,7 +262,7 @@ not one filesystem-wide atomic operation.
 | `artifacts::plan_opencode` | Plan lossless config selection and edits plus generated context files, or strip exact owned entries and files during cleanup. |
 | `adapter::hooks` | Merge the canonical SessionStart, UserPromptSubmit, and PreToolUse entries, replacing recognized retired commands. |
 | `adapter::clear` | Remove only exact Cumaru-owned instruction and hook entries. |
-| `artifacts::clear_plan` | Plan removal of one owned surface for one adapter. |
+| `artifacts::clear_plan` | Plan removal of the managed footprint for one adapter. |
 | `doctor::instruction_issues` | Require at least one complete current instruction set. |
 
 ## Regression coverage
@@ -237,7 +273,8 @@ not one filesystem-wide atomic operation.
 | [`../../tests/native/lifecycle_spec.sh`](../../tests/native/lifecycle_spec.sh) | Four stateless adapters through install/uninstall, offline clear, integration refresh, repeated refresh idempotence, and dirty-Git refusal. |
 | [`../../tests/native/kimi_adapter_spec.sh`](../../tests/native/kimi_adapter_spec.sh) | Kimi project surfaces, user-wide TOML merge/clear/uninstall preservation, preview and refresh idempotence, project marker gating, and PreToolUse denial. |
 | [`../../tests/native/opencode_adapter_spec.sh`](../../tests/native/opencode_adapter_spec.sh) | Native skills and plugin files, config conflicts, JSONC preservation, and shared-skill warning and retention. |
-| [`../../tests/opencode-plugin.test.mjs`](../../tests/opencode-plugin.test.mjs) | Stubbed runtime hooks: payload order, unchanged messages, pre-tool denial and passthrough, and missing or failed hook output. Does not test discovery in OpenCode. |
+| [`../../tests/opencode-plugin.test.mjs`](../../tests/opencode-plugin.test.mjs) | Stubbed hooks: payload order and unchanged messages, absent/failed hook output, native and shell target matching, legacy pretool, and passthrough. Does not test OpenCode discovery. |
+| [`../../tests/opencode-runtime.test.mjs`](../../tests/opencode-runtime.test.mjs) | Opt-in OpenCode 2.6.4 runtime with a scripted loopback provider and disposable projects: context delivery, targeted denials, and continued CLI and source access with default and renamed roots. |
 | `src/commands/doctor.rs` unit tests | Instruction-set health diagnostics. |
 
 Remaining adapter matrices are tracked in the
@@ -245,22 +282,33 @@ Remaining adapter matrices are tracked in the
 
 ## Verification
 
-Isolated OpenCode 2.6.4 smokes used a loopback OpenAI-compatible mock.
-The context smoke observed all five blocks once and in order on six
-conversation requests, including tool continuations, with unchanged user
-messages and no blocks on three title requests. A second smoke installed the
-adapter with `CUMARU_ROOT=.knowledge`: a matching `cat` did not execute, the
-native denial reached the model as a tool error, and the session continued.
-Reading `README.md` and invoking `cumaru map` and `cumaru get` succeeded.
-All eight conversation requests in that smoke received the five blocks once
-and in order; neither title request received them. These smokes do not measure
-whether a model follows the injected guidance.
+The OpenCode 2.6.4 runtime regression installs the working-tree adapter in
+isolated projects with `.cumaru/` and `.knowledge/` roots. With a scripted
+loopback provider, both full hook payloads reached all 12 conversation requests
+per root exactly once and in order. Targeted `read`, `grep`, `glob`, and simple
+`rg` were denied with CLI guidance before returning fixture paths or content.
+The legacy `cat` redirect still denied; CLI navigation and ordinary source
+access succeeded, and source ranking required opt-in.
 
 ```bash
 cargo test --locked
 bash tests/run.sh
 node --test tests/opencode-plugin.test.mjs
 ```
+
+The runtime regression is opt-in and needs `rg` and OpenCode 2.6.4 on `PATH`.
+Use `OPENCODE_TEST_BINARY` to select another binary path for that version, or
+`CUMARU_TEST_BINARY` to select a built CLI instead of the default debug build.
+
+```bash
+cargo build --locked
+CUMARU_TEST_OPENCODE_RUNTIME=1 node --test tests/opencode-runtime.test.mjs
+```
+
+The scripted provider verifies delivery and vetoes independently of model
+behavior. A successful explicit role launch does not establish spontaneous
+retrieval or skill precedence when native and shared copies coexist. The
+[LLM bench](testing.md#llm-comprehension-bench) measures model choices separately.
 
 ## References
 

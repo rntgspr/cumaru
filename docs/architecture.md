@@ -2,7 +2,10 @@
 
 ## The loading rule is the kernel
 
-The whole framework revolves around one rule: **load only what is declared, by a guided filesystem traversal.** Read a directory's `index.md`, use `cumaru tree <directory>` to list its shallow candidates and summaries, then follow only domain-declared semantic links such as `depends-on` or `relates`. The LLM prunes by relevance and recurses only into selected candidates.
+**Load only what is declared.** In an adopter, read a directory index with
+`cumaru get <directory>/index.md` and list its shallow candidates and summaries
+with `cumaru tree <directory>`. Follow only domain-declared semantic links such
+as `depends-on` or `relates`; recurse only into relevant candidates.
 
 This is **deterministic in structure** (schema contracts, filesystem candidates, and semantic links) and **judgment-driven in selection** (which candidates are relevant is the LLM's call). `cumaru tree` expands a directory; pruning and recursion stay with the LLM.
 

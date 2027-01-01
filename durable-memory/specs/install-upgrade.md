@@ -54,7 +54,8 @@ native installer.
    project writes.
 2. Fresh installs are v9, use `.cumaru/config.yaml`, install no `.state/`, and
    exclude source-only skills, commands, and migration and bootstrap documents
-   from `.cumaru/`. Optional skills are added later through `update`.
+   from `.cumaru/`. Optional skills are added later with `update agent <agent>
+   --with <skill>` alongside the complete adapter refresh.
 3. The global installation is binary-only: `src/install.sh` downloads the
    release asset `cumaru-<target>` for macOS ARM64/x86_64 or Linux
    ARM64/x86_64 musl, verifies it against its single valid entry in the
